@@ -24,6 +24,10 @@ class Denoiser(torch.nn.Module):
 
         self.condition_mode_pixel = args.condition_mode_pixel
         self.noise_beta_dino_pixel = args.noise_beta_dino_pixel
+        self.t_dino_pixel_left = (1 - args.noise_beta_dino_pixel
+                                  if args.t_dino_pixel_left is None else args.t_dino_pixel_left)
+        self.t_dino_pixel_right = 1.0 if args.t_dino_pixel_right is None else args.t_dino_pixel_right
+        self.fixed_t_dino_pixel = args.t_dino_pixel
         self.net = JiT_models[args.model](
             input_size=args.img_size, in_channels=3, num_classes=args.class_num,
             attn_drop=args.attn_dropout, proj_drop=args.proj_dropout,
@@ -75,8 +79,12 @@ class Denoiser(torch.nn.Module):
         clean = self.encode_grounding(x)
         if self.condition_mode_pixel == "clean":
             return self._as_tokens(clean), None
-        t_d_p = 1 - self.noise_beta_dino_pixel + self.noise_beta_dino_pixel * torch.rand(
-            x.size(0), device=x.device)
+        if self.fixed_t_dino_pixel is not None:
+            t_d_p = torch.full((x.size(0),), self.fixed_t_dino_pixel, device=x.device)
+        else:
+            t_d_p = self.t_dino_pixel_left + (
+                self.t_dino_pixel_right - self.t_dino_pixel_left) * torch.rand(
+                    x.size(0), device=x.device)
         t_cond = t_d_p.view(-1, 1, 1, 1)
         z_cond = t_cond * clean + (1 - t_cond) * torch.randn_like(clean)
         if self.condition_mode_pixel == "pred":

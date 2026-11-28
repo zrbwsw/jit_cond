@@ -6,7 +6,7 @@
 
 冻结 RAEv2 DINOv3-L k=7 encoder，聚合第 `[11,13,15,17,19,21,23]` 层，计算七层均值并加上最后一层的空间均值，再用 `stats.pt` 做 z-score 归一化，输出 `[B,1024,16,16]`。Pixel JiT 使用这些 patch tokens 学习 RGB 流匹配损失。类别 dropout 同时屏蔽类别和 grounding。
 
-默认 `--condition_mode_pixel clean`，保持原有实验不变。设置 `--condition_mode_pixel noised` 后，按 `--noise_beta_dino_pixel`（默认 `0.25`）采样 `t_dino_pixel ~ U[0.75,1)`，并计算 `z_cond = t * clean + (1-t) * noise`。Pixel 接收展平后的带噪 tokens。
+默认 `--condition_mode_pixel clean`，保持原有实验不变。设置 `--condition_mode_pixel noised` 后，按 `--t_dino_pixel_left`、`--t_dino_pixel_right`（默认 `0.75`、`1.0`）采样 `t_dino_pixel ~ U[left,right)`，并计算 `z_cond = t * clean + (1-t) * noise`。也可用 `--t_dino_pixel` 指定固定值，例如 `0.5` 表示 50% 噪声。Pixel 只接收展平后的 tokens，不接收额外 DINO 时间 embedding。
 
 设置 `--condition_mode_pixel pred` 后，训练会将同样的 noised latent 交给冻结的 RAEv2 Stage 2 DDT-XL EMA，取 full branch 的单步 clean x-prediction，不使用 CFG/IG。RAEv2 使用 `x_t=(1-t)*clean+t*noise`，因此调用时传 `t_rae=1-t_dino_pixel`。三种模式采样时均使用官方 RAEv2 sampler 生成的 tokens，Pixel 条件为 `E_pixel(t_pixel) + E_y(y) + W_g(z_cond)`。只有 pred 训练需要加载 DDT checkpoint 和配置。
 

@@ -37,6 +37,9 @@ def get_args_parser():
     parser.add_argument('--model', default='JiT-B/16')
     parser.add_argument('--condition_mode_pixel', choices=['clean', 'noised', 'pred'], default='clean')
     parser.add_argument('--noise_beta_dino_pixel', default=0.25, type=float)
+    parser.add_argument('--t_dino_pixel_left', default=None, type=float)
+    parser.add_argument('--t_dino_pixel_right', default=None, type=float)
+    parser.add_argument('--t_dino_pixel', default=None, type=float)
     parser.add_argument('--t_mean_pixel', '--P_mean', default=-0.8, type=float)
     parser.add_argument('--t_std_pixel', '--P_std', default=0.8, type=float)
     parser.add_argument('--noise_scale_pixel', default=1.0, type=float)
@@ -62,6 +65,16 @@ def get_args_parser():
     return parser
 
 
+def resolve_dino_pixel_time(args):
+    args.t_dino_pixel_left = (1 - args.noise_beta_dino_pixel
+                              if args.t_dino_pixel_left is None else args.t_dino_pixel_left)
+    args.t_dino_pixel_right = 1.0 if args.t_dino_pixel_right is None else args.t_dino_pixel_right
+    if args.t_dino_pixel is not None and not 0 <= args.t_dino_pixel <= 1:
+        raise ValueError('t_dino_pixel must be in [0, 1]')
+    if not 0 <= args.t_dino_pixel_left < args.t_dino_pixel_right <= 1:
+        raise ValueError('Require 0 <= t_dino_pixel_left < t_dino_pixel_right <= 1')
+
+
 def validate_args(args):
     validate_training_args(args)
 
@@ -76,6 +89,7 @@ def validate_args(args):
         raise ValueError('Pixel noise scale, sampling steps, evaluation frequency and sample sizes must be positive')
     if not 0 < args.noise_beta_dino_pixel <= 1:
         raise ValueError('noise_beta_dino_pixel must be in (0, 1]')
+    resolve_dino_pixel_time(args)
 
     if args.checkpoint and not args.evaluate_gen:
         raise ValueError('--checkpoint is for sampling; use --resume to continue training')

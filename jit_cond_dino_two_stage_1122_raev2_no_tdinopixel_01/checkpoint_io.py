@@ -38,8 +38,19 @@ def validate_metadata(checkpoint, args, *, resume=False):
             "t_mean_pixel", "t_std_pixel", "noise_scale_pixel", "label_drop_prob",
             "ema_decay1", "ema_decay2", "attn_dropout", "proj_dropout",
             "condition_mode_pixel", "noise_beta_dino_pixel",
+            "t_dino_pixel_left", "t_dino_pixel_right", "t_dino_pixel",
         ]
-    legacy_defaults = {"condition_mode_pixel": "clean", "noise_beta_dino_pixel": 0.25}
+    legacy_defaults = {
+        "condition_mode_pixel": "clean",
+        "noise_beta_dino_pixel": 0.25,
+        "t_dino_pixel_left": 0.75,
+        "t_dino_pixel_right": 1.0,
+        "t_dino_pixel": None,
+    }
+    if args.t_dino_pixel_left is None:
+        args.t_dino_pixel_left = 1 - args.noise_beta_dino_pixel
+    if args.t_dino_pixel_right is None:
+        args.t_dino_pixel_right = 1.0
     for key in fields:
         if key not in saved and key not in legacy_defaults:
             raise ValueError(f"Checkpoint lacks {key} metadata")

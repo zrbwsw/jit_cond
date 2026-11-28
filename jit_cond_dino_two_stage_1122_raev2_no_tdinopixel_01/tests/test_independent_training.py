@@ -7,7 +7,7 @@ from torch import nn
 
 import denoiser
 from checkpoint_io import initialize_ema, latent_spec, read_checkpoint, resume_model, use_ema
-from main_jit import get_args_parser, validate_args
+from main_jit import get_args_parser, resolve_dino_pixel_time, validate_args
 from util.misc import add_weight_decay, save_model
 
 
@@ -128,8 +128,9 @@ def test_checkpoint_roundtrip(args):
     save_model(args, model, optimizer, epoch=3, epoch_name="last")
     checkpoint = read_checkpoint(Path(args.output_dir) / "checkpoint-last.pth")
     checkpoint["args"] = dict(vars(checkpoint["args"]))
-    checkpoint["args"].pop("condition_mode_pixel")
-    checkpoint["args"].pop("noise_beta_dino_pixel")
+    for key in ("condition_mode_pixel", "noise_beta_dino_pixel",
+                "t_dino_pixel_left", "t_dino_pixel_right", "t_dino_pixel"):
+        checkpoint["args"].pop(key)
     resumed = denoiser.Denoiser(args)
     resumed_optimizer = torch.optim.AdamW(add_weight_decay(resumed), lr=1e-4)
     resume_model(resumed, resumed_optimizer, checkpoint, args)
@@ -260,3 +261,49 @@ def test_l16_grounding_projection_matches_raev2():
     assert model.num_heads == 16
     assert model.grounding_proj.in_features == 1024
     assert model.grounding_proj.out_features == 1024
+
+
+def test_custom_dino_pixel_time_range(args):
+    args.condition_mode_pixel = "noised"
+    args.t_dino_pixel_left = 0.5
+    args.t_dino_pixel_right = 0.75
+    model = denoiser.Denoiser(args).train()
+    images, labels = batch()
+    clean = model.encode_grounding(images)
+    torch.manual_seed(123)
+    tokens, t_d_p = model.prepare_grounding_pixel(images, labels)
+    torch.manual_seed(123)
+    expected_t = 0.5 + 0.25 * torch.rand(len(labels))
+    expected = expected_t.view(-1, 1, 1, 1) * clean
+    expected = expected + (1 - expected_t.view(-1, 1, 1, 1)) * torch.randn_like(clean)
+    torch.testing.assert_close(t_d_p, expected_t)
+    torch.testing.assert_close(tokens, expected.flatten(2).transpose(1, 2))
+
+
+def test_fixed_dino_pixel_time(args):
+    args.condition_mode_pixel = "noised"
+    args.t_dino_pixel = 0.5
+    model = denoiser.Denoiser(args).train()
+    images, labels = batch()
+    clean = model.encode_grounding(images)
+    torch.manual_seed(123)
+    tokens, t_d_p = model.prepare_grounding_pixel(images, labels)
+    torch.manual_seed(123)
+    expected = 0.5 * clean + 0.5 * torch.randn_like(clean)
+    torch.testing.assert_close(t_d_p, torch.full((len(labels),), 0.5))
+    torch.testing.assert_close(tokens, expected.flatten(2).transpose(1, 2))
+
+
+def test_dino_pixel_time_defaults_and_validation(args):
+    resolve_dino_pixel_time(args)
+    assert args.t_dino_pixel_left == 0.75
+    assert args.t_dino_pixel_right == 1.0
+    assert args.t_dino_pixel is None
+    args.t_dino_pixel_left = 0.8
+    args.t_dino_pixel_right = 0.75
+    with pytest.raises(ValueError, match="t_dino_pixel_left"):
+        resolve_dino_pixel_time(args)
+    args.t_dino_pixel_left = 0.75
+    args.t_dino_pixel = 1.5
+    with pytest.raises(ValueError, match="t_dino_pixel must"):
+        resolve_dino_pixel_time(args)

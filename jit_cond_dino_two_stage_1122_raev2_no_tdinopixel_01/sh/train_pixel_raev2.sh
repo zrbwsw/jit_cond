@@ -6,6 +6,9 @@ EPOCHS="${EPOCHS:-160}"
 MODEL="${MODEL:-JiT-B/16}"
 CONDITION_MODE="${CONDITION_MODE:-clean}"
 NOISE_BETA_DINO_PIXEL="${NOISE_BETA_DINO_PIXEL:-0.25}"
+T_DINO_PIXEL="${T_DINO_PIXEL:-}"
+T_DINO_PIXEL_LEFT="${T_DINO_PIXEL_LEFT:-}"
+T_DINO_PIXEL_RIGHT="${T_DINO_PIXEL_RIGHT:-}"
 CONDITION_SUFFIX=""
 if [[ "$CONDITION_MODE" != clean ]]; then
     CONDITION_SUFFIX="-$CONDITION_MODE"
@@ -63,6 +66,15 @@ args=(
     --save_last_freq 5 --save_interval 80 --dist_timeout "$DIST_TIMEOUT_MINUTES"
     --online_eval
 )
+if [[ -n "$T_DINO_PIXEL" ]]; then
+    args+=(--t_dino_pixel "$T_DINO_PIXEL")
+fi
+if [[ -n "$T_DINO_PIXEL_LEFT" ]]; then
+    args+=(--t_dino_pixel_left "$T_DINO_PIXEL_LEFT")
+fi
+if [[ -n "$T_DINO_PIXEL_RIGHT" ]]; then
+    args+=(--t_dino_pixel_right "$T_DINO_PIXEL_RIGHT")
+fi
 if [[ -n "$RESUME" ]]; then
     args+=(--resume "$RESUME")
 fi
