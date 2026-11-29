@@ -21,3 +21,4 @@ Setting OMP_NUM_THREADS environment variable for each process to be 1 in default
 [rank3]:[W1128 13:41:37.308466576 ProcessGroupNCCL.cpp:4715] [PG ID 0 PG GUID 0 Rank 3]  using GPU 3 as device used by this process is currently unknown. This can potentially cause a hang if this rank to GPU mapping is incorrect. You can pecify device_id in init_process_group() to force use of a particular device.
 [13:42:36.629381] Loaded stage2.models.DDT.DiTwDDTHeadIG from /mnt/shared-storage-user/datafactory-share/gushishen/agent-z/RAEv2/stage2/imagenet/dinov3l-k7/checkpoint.pt
 [13:42:37.992712] RAEv2 sampler ready: steps=100, CFG=1.0, IG=1.78, latent_size=(1024, 16, 16)
+[18:06:34.414945] FID: 1.8161, Inception Score: 240.4313
