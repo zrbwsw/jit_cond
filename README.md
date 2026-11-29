@@ -1,95 +1,188 @@
-# jit_cond_ablation 实验目录说明
+# PixelCond：Semantic → Pixel 生成实验
 
-ImageNet 256 上研究将 DINO patch tokens 注入 JiT patch-level AdaLN 的系列消融实验。
+本项目研究两阶段图像生成：先由冻结的语义生成模型产生 patch-level latent tokens，再用这些 tokens 条件化 Pixel-space JiT / PixelDiT，直接生成 RGB 图像。
 
----
+实验以 ImageNet `256×256` 为主。当前 GitHub 只保留下述源码、两个实验目录及实验文档，便于直接在远端修改后继续开发。
 
-## 目录结构
+## 1. 仓库结构
 
-| 目录 | 对应表 | 说明 |
-|---|---|---|
-| `JiT_cond` | 表 1 | clean 图像 DINO patch tokens + patch-level AdaLN，oracle 参考上界 |
-| `JiT_cond_cls` | 表 1 | clean 图像 DINO CLS token + block-level AdaLN，已排除此路线 |
-| `jit_cond_dino_two_stage_1122` | 表 2、3 | noised / pred 两种 Stage 2 条件模式（见下方 bug 说明） |
-| `jit_cond_dino_two_stage_1122_pred_drop` | 表 3（重跑） | 修复 P1 后的 pred 模式，**重跑表 3 应使用此目录** |
-| `jit_cond_dino_two_stage_1122_ddim_recon_noflip` | 表 3 未来 | Stage 1 加 MSE 重建约束 + noflip，Stage 2 cached_recon（尚未启动）|
-| `jit_cond_dino_two_stage_1122_ddim_recon_noflip_pred_drop` | 表 3 未来 | noflip 版同步修复 P1–P4，Stage 2 启动时使用此目录 |
+| 目录 | 作用 |
+| --- | --- |
+| `JiT/` | Follow 的 pixel-space JiT 基线源码，包含原始 RGB flow-matching、AdaLN 和 Heun sampler。 |
+| `RAEv2/` | Follow 的 RAEv2 源码：DINO feature space、统计值、decoder，以及 Stage 2 latent-space DDT。 |
+| `PixelDiT/` | Follow 的 PixelDiT / PixelDiT2 源码，提供 PixelDiT2-H 主干和 REPA 逻辑。 |
+| `jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01/` | JiT-B/16 的 clean、noised、pred 消融，也支持 JiT-L/16。 |
+| `PixelDiTv2_cond_RAEv2/` | PixelDiT2-H/16 + RAEv2 grounding + REPA 的 scale 实验。 |
+| `exp1113.tex` | 最新实验表格，当前为 Table 1–10 和两张参考附表。 |
+| `exp.md` | 与 `.tex` 对应的实验结果说明、当前进度和表格阅读约定。 |
 
----
+不再保留早期 `JiT_cond*`、`jit_cond_dino_two_stage_1122*` 等历史实验目录。修改方法时请从当前两个实验目录入手，不要恢复旧结构。
 
-## 2026-11-24 Bug 修复记录
+## 2. 核心方法
 
-### P1（影响已有实验）：pred 模式 label dropout 缺失
+### 2.1 训练时的条件构造
 
-**受影响目录**：`jit_cond_dino_two_stage_1122`，仅限 `condition_mode_pixel=pred` 的 Stage 2 训练。
-
-**问题描述**：`denoiser.py` 的 `prepare_grounding_pixel` 在 pred 模式下直接用原始 `labels` 调用冻结 DinoDiT：
-
-```python
-# 旧（有 bug）
-z_cond = self.dino_net(z_cond, t_d_p, labels)
+```text
+clean RGB [-1,1]
+  → (x + 1) × 0.5，转为 [0,1]
+  → ImageNet mean/std normalization
+  → frozen DINOv3-L k=7 encoder
+  → RAEv2 stats mean/var z-score normalization
+  → normalized latent [B,1024,16,16]
+  → 可选 corruption / DDT prediction
+  → 展平为 [B,256,1024] patch tokens
+  → W_g 映射到 Pixel hidden size
 ```
 
-训练时 Pixel JiT 只见过 DinoDiT 在有条件（真实类别）下输出的 token。但推理时 DinoDiT CFG 实际输出是 `v_uncond + w*(v_cond − v_uncond)` 的混合，token 分布随 CFG scale 变化。这个 train-test gap 导致已报告的表 3 FID 偏高。
+三种条件模式：
 
-**修复**：用独立 dropout 的 `labels_for_dino` 调用 DinoDiT，让 Pixel 训练同时覆盖有条件和无条件 token 分布：
+- **clean**：直接使用 clean latent tokens，不加噪。
+- **noised**：使用 `z_cond = t_dino_pixel * clean + (1 - t_dino_pixel) * noise`。
+- **pred**：先按 noised 构造 latent，再由 frozen RAEv2 DDT 做一次 clean x-prediction，使用预测 tokens。
 
-```python
-# 新（修复版）
-labels_for_dino, _ = self.drop_labels_with_mask(labels)
-z_cond = self.dino_net(z_cond, t_d_p, labels_for_dino)
+Pixel 条件统一为：
+
+```text
+cond = E_pixel(t_pixel) + E_y(y) + W_g(z_cond)
 ```
 
-Pixel 侧的 `labels_dropped` 和 `labels_for_dino` 是两次独立 dropout，互不干扰。
+`t_dino_pixel` 只用于 corruption 或 DDT 调用，**不作为额外 embedding 注入 Pixel condition**。时间分布可配置：
 
-**受影响的具体数据点（表 3，均需重跑）**：
+- `--t_dino_pixel_left` / `--t_dino_pixel_right`：默认 `0.75` / `1.0`，即 `U[0.75,1)`；
+- `--t_dino_pixel`：设置固定值并覆盖区间，例如 `0.5` 表示 50% clean + 50% noise；
+- 旧 `noise_beta_dino_pixel` 只用于兼容未显式设置左端点的情况。
 
-| E_D | E_P | CFG | 旧 FID | 状态 |
-|-----|-----|-----|--------|------|
-| 80 | 20 | 2.9 | 28.61 | 旧版，低优先级 |
-| 80 | 40 | 2.9 | 6.93 | 旧版，低优先级 |
-| 80 | 60 | 2.9 | 5.64 | 旧版，低优先级 |
-| 80 | 80 | 2.9 | 5.58 | 旧版，低优先级 |
-| 80 | 80 | 2.3 | 5.18 | 旧版，低优先级 |
-| **160** | **80** | **2.9** | **5.43** | **需重跑** |
-| **160** | **80** | **2.1** | **4.78** | **需重跑** |
-| **160** | **160** | **2.9** | **5.25** | **需重跑** |
-| **160** | **160** | **2.1** | **4.71** | **需重跑，当前最佳** |
+### 2.2 推理时的条件构造
 
-noised 模式（表 2）不受影响，Stage 1 训练不受影响。
+```text
+class labels
+  → frozen RAEv2 DDT EMA 完整采样
+  → normalized latent tokens
+  → Pixel Heun sampling
+  → RGB images
+```
 
-**重跑方案**：DinoDiT E160 checkpoint 可直接复用（`jit_cond_dino_two_stage_1122/checkpoints/stage1-dinov3b-dinodit-b-e160`），只需用 `jit_cond_dino_two_stage_1122_pred_drop` 重训 Pixel JiT 160 epoch。
+RAEv2 DDT 生成的 latent 在每个样本的全部 Pixel steps 中固定复用。clean/noised/pred 的推理都不再加噪，也不使用额外 DINO time embedding。
 
----
+RAEv2 decoder 不参与这条 Pixel 路线；最终 RGB 由 Pixel 模型生成，而不是由 RAE decoder 解码。
 
-### P2（未触发，预防性修复）：logit_normal 分支复用 Stage 1 时间参数
+## 3. 两个实验目录的职责
 
-**受影响目录**：所有已跑实验均使用 `--t_schedule_dino_pixel uniform`，P2 从未触发，无历史结果受影响。
+### `jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01`
 
-**问题描述**：`logit_normal` 分支错误复用 `t_mean_dino/t_std_dino`（Stage 1 参数，默认 −1.2/1.0），对应全时间范围分布，与 Stage 2 目标区间 [0.75, 1) 不匹配。
+JiT-B/16 ablation：
 
-**修复位置**：`jit_cond_dino_two_stage_1122_ddim_recon_noflip_pred_drop`，新增 `--t_mean_dino_pixel`（默认 1.95）和 `--t_std_dino_pixel`（默认 0.5）两个独立参数。
+- frozen RAEv2 DDT-XL 作为 latent-space semantic DiT，不在本目录训练 Stage 1；
+- Stage 2 为 Pixel-space JiT-B/16；
+- 支持 clean / noised / pred；
+- 支持 `MODEL=JiT-L/16`，RAEv2 的 1024 维 latent 可直接经 `grounding_proj` 映射到 JiT-L 的 1024 hidden size，无需新增线性层；
+- Pixel 的 label dropout 会同时屏蔽类别和 grounding，与采样 unconditional 一致。
 
----
+主要文件：
 
-### P3（预防性）：resume 校验补全新参数
+- `main_jit.py`：训练、resume、在线/离线评估入口及时间参数；
+- `denoiser.py`：clean/noised/pred grounding、RGB flow loss 和两阶段采样；
+- `model_jit.py`：JiT-B/L/H 主干和 patch-level AdaLN；
+- `raev2_latent_sampler.py`：RAEv2 DDT 单步 pred 与完整采样；
+- `stage1/dinov3_k7_encoder.py`：DINOv3-L k=7 特征聚合和 latent normalization；
+- `checkpoint_io.py`：checkpoint、EMA 和配置兼容检查；
+- `sh/`：训练与采样脚本；
+- `tests/`：条件、时间、dropout、EMA、checkpoint 和采样测试。
 
-`checkpoint_io.py` 的 `validate_metadata` 新增对 `t_mean_dino_pixel`、`t_std_dino_pixel` 的续训校验，旧 checkpoint 自动补默认值以透明兼容。仅影响 `jit_cond_dino_two_stage_1122_ddim_recon_noflip_pred_drop`。
+### `PixelDiTv2_cond_RAEv2`
 
----
+PixelDiT2-H/16 scale 实验：
 
-### P4（文档性）：`_velocity_dino` 无 `@torch.no_grad()` 说明
+- 使用 PixelDiT2-H 主干、patch embedding、RoPE、context tokens 和 REPA；
+- 保留 `L = L_fm + 0.5 * L_cos`；
+- clean/noised/pred 均不使用额外 DINO time embedding；
+- 训练中始终保留 grounding，只有类别可能被替换为 null；
+- 采样默认 skip-grounding 用于基线对照，`--cfg_keep_grounding` 则让 null-label 分支保留同一 grounding，与训练 drop 一致；
+- RAEv2 DiT 和 Pixel DiT 分阶段显示采样进度，仅 rank 0 输出。
 
-`stage1/denoiser_dino.py` 的 `_velocity_dino` 故意不加 `@torch.no_grad()`，原因是 `instance_reconstruction_loss` 中的学生解码需要保留梯度。在代码中加注释说明，防止与原版 1122 合并时误加装饰器。
+主要文件：
 
----
+- `main_jit.py`：H 训练、resume、评估和 CFG 参数；
+- `denoiser.py`：grounding、FM + REPA loss、CFG 和 Pixel sampling；
+- `pixeldit2_c2i.py`：PixelDiT2-H 主干；
+- `modules.py`：与上游 PixelDiT2 一致的基础模块；
+- `repa.py`：DINOv2-B/14 teacher、projection 和 cosine loss；
+- `raev2_latent_sampler.py`：RAEv2 DDT pred、完整采样和进度条；
+- `sh/`：GPU 训练与采样脚本；
+- `tests/`：H 条件、REPA、CFG、进度和 checkpoint 测试。
 
-## 实验约定
+## 4. 常用脚本
 
-- `E_D` / `E_P`：DinoDiT / Pixel JiT 已完成训练 epoch 数
-- FID 越低越好，IS 越高越好，均基于 50,000 张生成图
-- 采样默认 DINO Heun-25 + Pixel Heun-50，CFG interval [0.1, 1]
-- noised 模式：Stage 2 条件为加噪 clean latent（`t_d_p ~ U[0.75,1)`）
-- pred 模式：Stage 2 条件为冻结 DinoDiT 一步预测结果
-- cached_recon 模式：Stage 2 条件为训练集预存的 EMA1 25 步重建特征
-- 采样时均不使用真实参考图；表 1 / 表 2 中的 clean-image 行为 oracle 参考
+在对应实验目录执行。
+
+### JiT-B/16
+
+```bash
+# noised，默认 U[0.75,1)
+CONDITION_MODE=noised EPOCHS=80 bash sh/train_pixel_raev2.sh
+
+# pred，uniform / fixed 的命名脚本
+bash sh/stage1_raev2xl_stage2_jitb_0.75_1_pred_e80.sh
+bash sh/stage1_raev2xl_stage2_jitb_0.75_pred_e80.sh
+
+# JiT-L/16 + pred + 80 epoch，默认 GPU1
+bash sh/train_pixel_raev2_l_pred_e80_gpu1.sh
+
+# 固定 t_dino_pixel=0.5
+T_DINO_PIXEL=0.5 CONDITION_MODE=pred EPOCHS=80 bash sh/train_pixel_raev2.sh
+```
+
+### PixelDiT2-H/16
+
+```bash
+# 默认 GPU2、160 epoch、定期评估
+bash sh/train_pixel_gpu2.sh
+
+# E60 keep-grounding 对照采样，默认 GPU1
+bash sh/sample_e60_keep_grounding_gpu1.sh
+```
+
+可通过 `GPU_HOST=agent-gpu-l2-1` 或 `GPU_HOST=agent-gpu-l2-2` 覆盖默认节点，通过 `RESUME=/path/to/checkpoint-last.pth` 续训。新实验默认从 scratch，输出目录已存在时脚本会拒绝覆盖，除非明确设置 resume。
+
+## 5. 输出、日志和 GitHub 上传约定
+
+训练输出位于各实验目录的 `checkpoints/<experiment>/`：
+
+- `checkpoint-last.pth`：断点续训；
+- `checkpoint-<epoch>.pth`：按脚本间隔保存的持久 checkpoint；
+- `train.log`：训练日志；
+- `eval_*/sampling.log`：评估与采样日志；
+- 其他 queue / keepalive 日志按脚本命名。
+
+上传约定：
+
+- **上传**：代码、脚本、配置、测试、文档和 `.log`；
+- **不上传**：`.pth`、`.pt`、其他 checkpoint、TensorBoard event、采样图片和缓存文件；
+- 正在写入的日志以提交时的快照为准，不会自动实时同步。
+
+## 6. 修改代码时的注意事项
+
+1. 保持 RAEv2 DDT 和 DINO encoder frozen，不要把它们加入 Pixel optimizer 或 EMA。
+2. 不要重新引入 `t_dino_pixel` embedding；corruption time 与 Pixel time 是不同概念。
+3. 保持 clean RGB 先由 `[-1,1]` 转为 `[0,1]`，再进行 ImageNet normalization 和 DINO 编码。
+4. 训练和采样的 latent normalization 必须与 RAEv2 stats 一致，checkpoint 会校验统计文件 SHA-256。
+5. 不要混淆两种 unconditional：
+   - JiT-B 默认是 null label + 屏蔽 grounding；
+   - H 可通过 `--cfg_keep_grounding` 使用 null label + 保留 grounding。
+6. 不要改变 RAEv2 / Pixel sampler、CFG 或 interval，除非实验目的就是修改它们。
+7. `JiT-L/16` 只用于 `_01` 的模型规模消融，不要误用于 PixelDiT2-H 目录。
+8. 修改后先运行测试和 dry-run，再启动真实训练；正在运行的旧 Python 进程不会热加载新代码。
+
+## 7. 验证与实验文档
+
+```bash
+python -m pytest -q tests
+for script in sh/*.sh; do bash -n "$script"; done
+```
+
+实验结果和当前进度统一查看：
+
+- [exp.md](exp.md)：结果说明、未完成项和比较口径；
+- [exp1113.tex](exp1113.tex)：正式表格。
+
+当前重点结论包括 pred-B 的改进，以及 H 使用 keep-grounding 后相比默认 skip-grounding 的显著提升。具体数值以最新日志和 `exp.md` 为准，不在本 README 中静态维护。
