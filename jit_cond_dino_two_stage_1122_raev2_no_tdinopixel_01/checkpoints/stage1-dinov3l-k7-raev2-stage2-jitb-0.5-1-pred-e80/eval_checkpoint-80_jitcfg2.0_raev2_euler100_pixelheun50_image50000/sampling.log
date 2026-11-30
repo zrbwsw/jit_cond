@@ -113,3 +113,12 @@ dist_backend='nccl')
 [13:35:45.903638] Generation step 15/25
 [13:38:43.196779] Generation step 16/25
 [13:41:40.272280] Generation step 17/25
+[13:44:37.359170] Generation step 18/25
+[13:47:34.454154] Generation step 19/25
+[13:50:31.763159] Generation step 20/25
+[13:53:28.927602] Generation step 21/25
+[13:56:26.203776] Generation step 22/25
+[13:59:23.462204] Generation step 23/25
+[14:02:20.768100] Generation step 24/25
+[14:06:05.624326] FID: 2.3511, Inception Score: 238.2309
+[rank0]:[W1130 14:06:29.547798833 ProcessGroupNCCL.cpp:1476] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())

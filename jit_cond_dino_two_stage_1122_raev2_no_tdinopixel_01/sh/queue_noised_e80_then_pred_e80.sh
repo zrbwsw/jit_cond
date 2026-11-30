@@ -3,8 +3,8 @@ set -euo pipefail
 PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 GPU_HOST="${GPU_HOST:-agent-gpu-l2-1}"
 OLD_SESSION="${OLD_SESSION:-raev2-dinov3l-k7-noised-e160}"
-OLD_DIR="${OLD_DIR:-$PROJECT_ROOT/checkpoints/stage1-raev2-dinov3l-k7-stage2-pixeljit-b-noised-e160}"
-NEW_DIR="${NEW_DIR:-$PROJECT_ROOT/checkpoints/stage1-raev2-dinov3l-k7-stage2-pixeljit-b-noised-e80}"
+OLD_DIR="${OLD_DIR:-$PROJECT_ROOT/checkpoints/stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-noised-e160}"
+NEW_DIR="${NEW_DIR:-$PROJECT_ROOT/checkpoints/stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-noised-e80}"
 KEEPALIVE_SCRIPT="${KEEPALIVE_SCRIPT:-/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/scripts/zrb.sh}"
 if [[ "${1:-}" == --dry-run ]]; then
     printf 'Wait for the current E20 FID in %s\n' "$OLD_DIR/train.log"

@@ -10,7 +10,7 @@ DINO_ENCODER_REPO="${DINO_ENCODER_REPO:-/mnt/shared-storage-user/datafactory-sha
 RAEV2_ROOT="${RAEV2_ROOT:-/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/Pixel_DIffusion/RAEv2}"
 RAEV2_CHECKPOINT="${RAEV2_CHECKPOINT:-/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/RAEv2/stage2/imagenet/dinov3l-k7/checkpoint.pt}"
 RAEV2_CONFIG="${RAEV2_CONFIG:-$RAEV2_ROOT/configs/stage2/sampling/imagenet-dinov3l-k7.yaml}"
-CHECKPOINT="${CHECKPOINT:-$PROJECT_ROOT/checkpoints/stage1-raev2-dinov3l-k7-stage2-pixeljit-b-e320/checkpoint-80.pth}"
+CHECKPOINT="${CHECKPOINT:-$PROJECT_ROOT/checkpoints/stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-pred-4567-e80/checkpoint-80.pth}"
 CHECKPOINT_TAG="$(basename "${CHECKPOINT%.pth}")"
 NUM_IMAGES="${NUM_IMAGES:-50000}"
 GEN_BSZ="${GEN_BSZ:-256}"
@@ -45,7 +45,7 @@ for cfg in "${cfgs[@]}"; do
     eval_dir="$(dirname "$CHECKPOINT")/eval_${CHECKPOINT_TAG}_jitcfg${cfg}_${RAEV2_DIR_TAG:-raev2}_euler100_pixelheun${STEPS_PIXEL}_image${NUM_IMAGES}"
     args=(
         --checkpoint "$CHECKPOINT" --grounding_layers "${grounding_layers[@]}"
-        --condition_mode_pixel "${CONDITION_MODE:-clean}" --noise_beta_dino_pixel "${NOISE_BETA_DINO_PIXEL:-0.25}"
+        --condition_mode_pixel "${CONDITION_MODE:-pred}" --noise_beta_dino_pixel "${NOISE_BETA_DINO_PIXEL:-0.25}"
         --dino_stat_path "$DINO_STAT_PATH"
         --dino_encoder_weights_path "$DINO_ENCODER_WEIGHTS_PATH"
         --dino_encoder_repo "$DINO_ENCODER_REPO"

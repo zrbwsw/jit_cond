@@ -1,6 +1,8 @@
 import copy
 from pathlib import Path
 
+import main_jit
+
 import pytest
 import torch
 from torch import nn
@@ -167,6 +169,22 @@ def test_latent_cache_mode_bypasses_pixel_checkpoint(args):
     args.evaluate_gen = True
     with pytest.raises(ValueError, match="standalone Stage 1"):
         validate_args(args)
+
+
+def test_default_experiment_directory_name(args, monkeypatch):
+    args.output_dir = ""
+    args.condition_mode_pixel = "pred"
+    args.epochs = 80
+    args.raev2_checkpoint = "teacher"
+    args.raev2_config = "teacher"
+
+    def stop_after_naming(_):
+        raise RuntimeError("stop after naming")
+
+    monkeypatch.setattr(main_jit, "initialize_run", stop_after_naming)
+    with pytest.raises(RuntimeError, match="stop after naming"):
+        main_jit.main(args)
+    assert Path(args.output_dir).name == "stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-pred-e80"
 
 
 def test_checkpoint_roundtrip(args):

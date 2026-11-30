@@ -122,10 +122,14 @@ def main(args):
         else:
             # 新训练：使用 RAEv2 dinov3l-k7
             pixel_size = args.model.removeprefix('JiT-').split('/', 1)[0].lower()
-            condition_suffix = '' if args.condition_mode_pixel == 'clean' else f'-{args.condition_mode_pixel}'
-            name = f'stage1-raev2-dinov3l-k7-stage2-pixeljit-{pixel_size}{condition_suffix}-e{args.epochs}'
-            layer_tag = '-'.join(map(str, args.grounding_layers))
-            folder = Path('checkpoints') / f'{name}-layers-{layer_tag}'
+            condition_suffix = ''
+            if args.condition_mode_pixel != 'clean':
+                time_tag = (f'{args.t_dino_pixel:g}' if args.t_dino_pixel is not None
+                            else f'{args.t_dino_pixel_left:g}-{args.t_dino_pixel_right:g}')
+                condition_suffix = f'-{time_tag}-{args.condition_mode_pixel}'
+            name = f'stage1-dinov3l-k7-raev2-stage2-jit{pixel_size}{condition_suffix}'
+            layer_tag = ''.join(map(str, args.grounding_layers))
+            folder = Path('checkpoints') / f'{name}-{layer_tag}-e{args.epochs}'
         args.output_dir = str(folder)
 
     args.latent_spec = latent_spec(args)

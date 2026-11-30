@@ -4,8 +4,8 @@ PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 GPU_HOST="${GPU_HOST:-agent-gpu-l2-1}"
 EPOCHS="${EPOCHS:-80}"
 NOISE_BETA_DINO_PIXEL="${NOISE_BETA_DINO_PIXEL:-0.25}"
-NOISED_OUTPUT_DIR="${NOISED_OUTPUT_DIR:-$PROJECT_ROOT/checkpoints/stage1-raev2-dinov3l-k7-stage2-pixeljit-b-noised-e${EPOCHS}}"
-PRED_OUTPUT_DIR="${PRED_OUTPUT_DIR:-$PROJECT_ROOT/checkpoints/stage1-raev2-dinov3l-k7-stage2-pixeljit-b-pred-e${EPOCHS}}"
+NOISED_OUTPUT_DIR="${NOISED_OUTPUT_DIR:-$PROJECT_ROOT/checkpoints/stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-noised-e${EPOCHS}}"
+PRED_OUTPUT_DIR="${PRED_OUTPUT_DIR:-$PROJECT_ROOT/checkpoints/stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-pred-e${EPOCHS}}"
 
 dry_run=0
 if [[ "${1:-}" == "--dry-run" ]]; then

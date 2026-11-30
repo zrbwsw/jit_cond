@@ -9,11 +9,19 @@ NOISE_BETA_DINO_PIXEL="${NOISE_BETA_DINO_PIXEL:-0.25}"
 T_DINO_PIXEL="${T_DINO_PIXEL:-}"
 T_DINO_PIXEL_LEFT="${T_DINO_PIXEL_LEFT:-}"
 T_DINO_PIXEL_RIGHT="${T_DINO_PIXEL_RIGHT:-}"
+MODEL_SIZE="${MODEL#JiT-}"
+MODEL_SIZE="${MODEL_SIZE%%/*}"
+MODEL_SIZE="${MODEL_SIZE,,}"
 CONDITION_SUFFIX=""
 if [[ "$CONDITION_MODE" != clean ]]; then
-    CONDITION_SUFFIX="-$CONDITION_MODE"
+    if [[ -n "$T_DINO_PIXEL" ]]; then
+        printf -v TIME_TAG '%g' "$T_DINO_PIXEL"
+    else
+        printf -v TIME_TAG '%g-%g' "${T_DINO_PIXEL_LEFT:-0.75}" "${T_DINO_PIXEL_RIGHT:-1.0}"
+    fi
+    CONDITION_SUFFIX="-${TIME_TAG}-${CONDITION_MODE}"
 fi
-EXP_NAME="${EXP_NAME:-stage1-raev2-dinov3l-k7-stage2-pixeljit-b${CONDITION_SUFFIX}-e${EPOCHS}}"
+EXP_NAME="${EXP_NAME:-stage1-dinov3l-k7-raev2-stage2-jit${MODEL_SIZE}${CONDITION_SUFFIX}-e${EPOCHS}}"
 PYTHON_BIN="${PYTHON_BIN:-/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/envs/irepa-py310-cu126-20261015/bin/python}"
 IMAGENET_ROOT="${IMAGENET_ROOT:-/mnt/shared-storage-user/datafactory-share/gushishen/imagenet}"
 DINO_STAT_PATH="${DINO_STAT_PATH:-$PROJECT_ROOT/../jit_cond_dino_two_stage_1122_raev2/stat/dinov3l_k7_imagenet1k_stats.pt}"
