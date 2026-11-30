@@ -5,27 +5,27 @@
 1. **目标代码目录为 `PixelDiTv2_cond_RAEv2`。**训练框架使用 JiT；Pixel-Diffusion-H 的模型结构使用 PixelDiT2-H，包括 REPA 的逻辑、loss 形式和 encoder。替换的是 PixelDiT2 的完整 grounding 分支，即从 condition 输入处完整替换，不保留 `x_t -> frozen DINO -> PixelDiT2 timestep-conditioned projection`，因此不讨论这条旧分支内部的输入归一化等问题。
 2. **不需要 `t_dino_pixel`。**Stage 2 training 输入 clean latent，Stage 2 inference 输入 RAEv2 采样得到的 latent；两者都位于 `t=1` 的接近干净端，不为 condition 额外增加恒定的 DINO 时间 embedding。Pixel 自身的 `t` 和类别 `y` 条件保持不变。
 3. **grounding 只增加一个线性维度映射。**DINO feature 或 RAE DDT 输出先转成 patch tokens，再经一个 Linear 映射到 PixelDiT2-H 的 hidden size，使其与 `t`、`y` embedding 的维度一致。
-4. **默认训练 PixelDiT2-H 160 epoch。**训练中不使用 grounding-token dropout，grounding 始终保留。
+4. **默认训练 PixelDiT2-H 80 epoch。**训练中不使用 grounding-token dropout，grounding 始终保留。
 5. **默认只支持 ImageNet `256×256`。**本期不处理分辨率缩放，也不处理 H/32 或 512 分辨率下的 grounding 网格变化。
 6. **PixelDiT2 主干的结构、超参数和采样参数保持不变。**除完整 grounding 分支被替换外，不改变 patch embedding、时间编码、位置编码、Transformer block、context token、REPA 和 Pixel Heun sampling。
 7. **RAEv2 全部冻结。**训练不调用 RAEv2 Stage 2 DDT；clean grounding 由冻结的 DINO feature encoder 提供。采样时才加载冻结的 RAEv2 Stage 2 DDT，默认采样配置与 RAEv2 官方配置一致。
 
 ## 1. 术语和源码路径
 
-以下源码引用均相对于工作根目录，即同时包含 `jit_cond_ablation/`、`Pixel_DIffusion/` 和 `RAEv2/` 的目录。
+以下源码引用均相对于 `/mnt/shared-storage-user/datafactory-share/gushishen/agent-z`。三个实验目录、JiT、PixelDiT 和 RAEv2 均直接位于该目录。
 
 “训练用不到 RAEv2”在本文中特指**不加载、不调用 RAEv2 Stage 2 DDT**。训练仍需要冻结的 RAEv2 DINOv3-L k=7 feature encoder，将真实 clean image 编码到与 RAEv2 Stage 2 相同的 normalized latent space。
 
 主要参考实现：
 
-- JiT 训练与评估框架：`jit_cond_ablation/jit_cond_dino_two_stage_1122_raev2/main_jit.py`、`engine_jit.py`、`checkpoint_io.py`、`util/`
-- 当前 clean RAEv2 grounding：`jit_cond_ablation/jit_cond_dino_two_stage_1122_raev2/denoiser.py`
-- RAEv2 DINOv3-L k=7 encoder：`jit_cond_ablation/jit_cond_dino_two_stage_1122_raev2/stage1/dinov3_k7_encoder.py`
-- RAEv2 Stage 2 latent sampler：`jit_cond_ablation/jit_cond_dino_two_stage_1122_raev2/raev2_latent_sampler.py`
-- PixelDiT2-H 模型：`Pixel_DIffusion/PixelDiT/pixdit_core/pixeldit2_c2i.py`
-- PixelDiT2 基础模块：`Pixel_DIffusion/PixelDiT/pixdit_core/modules.py`
-- PixelDiT2-H/16@256 配置：`Pixel_DIffusion/PixelDiT/c2i/configs/pixeldit2_h16_in256.yaml`
-- PixelDiT2 REPA、flow loss 和 sampler：`Pixel_DIffusion/PixelDiT/c2i/src/grounded_diffusion.py`
+- JiT 训练与评估框架：`jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01/main_jit.py`、`engine_jit.py`、`checkpoint_io.py`、`util/`
+- 当前 clean RAEv2 grounding：`jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01/denoiser.py`
+- RAEv2 DINOv3-L k=7 encoder：`jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01/stage1/dinov3_k7_encoder.py`
+- RAEv2 Stage 2 latent sampler：`jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01/raev2_latent_sampler.py`
+- PixelDiT2-H 模型：`PixelDiT/pixdit_core/pixeldit2_c2i.py`
+- PixelDiT2 基础模块：`PixelDiT/pixdit_core/modules.py`
+- PixelDiT2-H/16@256 配置：`PixelDiT/c2i/configs/pixeldit2_h16_in256.yaml`
+- PixelDiT2 REPA、flow loss 和 sampler：`PixelDiT/c2i/src/grounded_diffusion.py`
 - RAEv2 官方采样配置：`RAEv2/configs/stage2/sampling/imagenet-dinov3l-k7.yaml`
 
 ## 2. 总体数据流
@@ -67,7 +67,7 @@ class labels y
 
 ## 3. 保持不变的 PixelDiT2-H/16 配置
 
-除 grounding 分支外，模型以 `Pixel_DIffusion/PixelDiT/pixdit_core/pixeldit2_c2i.py` 和 `Pixel_DIffusion/PixelDiT/c2i/configs/pixeldit2_h16_in256.yaml` 为准。
+除 grounding 分支外，模型以 `PixelDiT/pixdit_core/pixeldit2_c2i.py` 和 `PixelDiT/c2i/configs/pixeldit2_h16_in256.yaml` 为准。
 
 | 项目 | 保留配置 |
 | --- | --- |
@@ -85,7 +85,7 @@ class labels y
 | Pixel sampler | Heun 50 steps，guidance `2.4`，interval `[0.125,0.9]` |
 | Optimizer | AdamW，LR `2e-4`，betas `(0.9,0.95)`，weight decay `0` |
 | EMA | 使用 `0.9999` EMA 权重进行采样 |
-| 训练轮数 | 按本方案改为 160 epoch；其余训练超参数不因更换框架而改变 |
+| 训练轮数 | 按本方案改为 80 epoch；其余训练超参数不因更换框架而改变 |
 
 JiT 默认 `batch_size=128`、8 GPU 对应 global batch 1024；`blr=5e-5` 经 `global_batch/256` 缩放后得到 LR `2e-4`，与上述 PixelDiT2 配置一致。启动脚本应显式设置 `--proj_dropout 0.2`，不能沿用 JiT 的 `0.0` 默认值。
 
@@ -94,12 +94,12 @@ JiT 默认 `batch_size=128`、8 GPU 对应 global batch 1024；`blr=5e-5` 经 `g
 目标目录：
 
 ```text
-jit_cond_ablation/PixelDiTv2_cond_RAEv2/
+PixelDiTv2_cond_RAEv2/
 ```
 
 建议按以下职责组织，避免把 PixelDiT2 Lightning 框架与 JiT 训练框架混合：
 
-- `main_jit.py`：沿用 JiT 的训练、恢复和评估入口；默认 `epochs=160`，模型固定为 PixelDiT2-H/16。
+- `main_jit.py`：沿用 JiT 的训练、恢复和评估入口；默认 `epochs=80`，模型固定为 PixelDiT2-H/16。
 - `denoiser.py`：组合 clean grounding、PixelDiT2 flow loss、REPA loss 和两阶段采样。
 - `pixeldit2_c2i.py`：PixelDiT2-H 主干；只改写 grounding 输入和 projection 接口。
 - `modules.py`：保留 PixelDiT2 的 patch embed、time/position encoding、attention、FFN、AdaLN 和 final layer。
@@ -111,7 +111,7 @@ jit_cond_ablation/PixelDiTv2_cond_RAEv2/
 - `sh/train_pixel.sh`、`sh/sample_pixel.sh`：训练与采样启动脚本，提供 `--dry-run`。
 - `tests/`：覆盖 condition、REPA、冻结、采样次数和 checkpoint roundtrip。
 
-本期以新训练 160 epoch 为主，不处理官方 PixelDiT2-H checkpoint 的部分加载，也不处理 JiT-B checkpoint 向 H 主干的转换。
+本期以新训练 80 epoch 为主，不处理官方 PixelDiT2-H checkpoint 的部分加载，也不处理 JiT-B checkpoint 向 H 主干的转换。
 
 ## 5. 模型侧修改
 
@@ -125,7 +125,7 @@ jit_cond_ablation/PixelDiTv2_cond_RAEv2/
 - forward 内部的 `self.dino_conditioner(x, t)`；
 - `return_grounding_tokens` 中对旧 encoder 的依赖。
 
-不再使用 `Pixel_DIffusion/PixelDiT/pixdit_core/grounding.py`。Pixel 输入 `x_t` 只进入原 PixelDiT2 patch embed 和 RGB flow-matching 主干。
+不再使用 `PixelDiT/pixdit_core/grounding.py`。Pixel 输入 `x_t` 只进入原 PixelDiT2 patch embed 和 RGB flow-matching 主干。
 
 ### 5.2 新的 grounding 接口
 
@@ -181,7 +181,7 @@ encoder 输出必须为 `[B,1024,16,16]`，并使用与 RAEv2 Stage 2 相同的 
 
 ### 6.2 Flow matching
 
-保留 `Pixel_DIffusion/PixelDiT/c2i/src/grounded_diffusion.py` 的形式：
+保留 `PixelDiT/c2i/src/grounded_diffusion.py` 的形式：
 
 ```text
 t ~ sigmoid(N(-0.8, 0.8))
@@ -315,7 +315,7 @@ Pixel sampler 的步数、guidance、noise scale、`t_eps` 和最后一步 Euler
 2. 小批量生成：完成一次真实 RAEv2 DDT + PixelDiT2-H 采样，检查 latent、RGB 形状和数值有限性。
 3. CFG smoke test：分别运行 conditional/unconditional 路径，确认不存在 token batch 对齐错误。
 4. 多卡 smoke test：确认每个 rank 的 RAEv2 sampler 独立初始化，label、latent 和生成图像顺序一致。
-5. 在上述检查通过后，再启动 160 epoch 正式训练和 50K 评估。
+5. 在上述检查通过后，再启动 80 epoch 正式训练和 50K 评估。
 
 ## 11. 明确不在本期范围内
 

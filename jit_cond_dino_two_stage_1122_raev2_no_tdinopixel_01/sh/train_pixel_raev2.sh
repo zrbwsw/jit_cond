@@ -24,7 +24,7 @@ fi
 EXP_NAME="${EXP_NAME:-stage1-dinov3l-k7-raev2-stage2-jit${MODEL_SIZE}${CONDITION_SUFFIX}-e${EPOCHS}}"
 PYTHON_BIN="${PYTHON_BIN:-/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/envs/irepa-py310-cu126-20261015/bin/python}"
 IMAGENET_ROOT="${IMAGENET_ROOT:-/mnt/shared-storage-user/datafactory-share/gushishen/imagenet}"
-DINO_STAT_PATH="${DINO_STAT_PATH:-$PROJECT_ROOT/../../RAEv2/stage1/imagenet/dinov3l-k7/stats.pt}"
+DINO_STAT_PATH="${DINO_STAT_PATH:-$PROJECT_ROOT/../RAEv2/stage1/imagenet/dinov3l-k7/stats.pt}"
 DINO_ENCODER_WEIGHTS_PATH="${DINO_ENCODER_WEIGHTS_PATH:-/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/pretrain_models/dinov3_vitl16_pretrain_lvd1689m-8aa4cbdd.pth}"
 DINO_ENCODER_REPO="${DINO_ENCODER_REPO:-/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/Pixel_DIffusion/Ours_BaseT_rmsnorm2_Residual_1016/SSL_code/dinov3}"
 RAEV2_ROOT="${RAEV2_ROOT:-/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/Pixel_DIffusion/RAEv2}"

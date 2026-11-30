@@ -4,7 +4,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 REPO = PROJECT_ROOT.parent
-WORK = REPO.parent
+WORK = REPO
 
 
 def first_available(paths):
