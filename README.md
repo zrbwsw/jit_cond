@@ -2,7 +2,7 @@
 
 本项目研究两阶段图像生成：先由冻结的语义生成模型产生 patch-level latent tokens，再用这些 tokens 条件化 Pixel-space JiT / PixelDiT，直接生成 RGB 图像。
 
-实验以 ImageNet `256×256` 为主。当前 GitHub 只保留下述源码、三个实验目录及实验文档，便于直接在远端修改后继续开发。
+实验以 ImageNet `256×256` 为主。仓库包含基线源码、四个实验目录和实验文档。
 
 ## 1. 仓库结构
 
@@ -13,11 +13,12 @@
 | `PixelDiT/` | Follow 的 PixelDiT / PixelDiT2 源码，提供 PixelDiT2-H 主干和 REPA 逻辑。 |
 | `jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01/` | JiT-B/16 的 clean、noised、pred、缓存及 CFG 消融，也支持 JiT-L/16。 |
 | `jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer/` | 只在指定 JiT blocks 注入 patch AdaLN 的消融，默认 blocks 4–7。 |
+| [`jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate/`](jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate/README.md) | 每个选中 block 对当前图像 patch 做平均池化，预测逐样本的 grounding 系数。 |
 | `PixelDiTv2_cond_RAEv2/` | PixelDiT2-H/16 + RAEv2 grounding + REPA 的 scale 实验。 |
 | `exp1113.tex` | 最新实验表格，当前为 Table 1–12 和两张参考附表。 |
 | `exp.md` | 与 `.tex` 对应的实验结果说明、当前进度和表格阅读约定。 |
 
-不再保留早期 `JiT_cond*`、`jit_cond_dino_two_stage_1122*` 等历史实验目录。修改方法时请从当前三个实验目录入手，不要恢复旧结构。
+各实验的训练与采样入口见对应目录内的 README。
 
 ## 2. 核心方法
 
@@ -69,7 +70,7 @@ RAEv2 DDT 生成的 latent 在每个样本的全部 Pixel steps 中固定复用�
 
 RAEv2 decoder 不参与这条 Pixel 路线；最终 RGB 由 Pixel 模型生成，而不是由 RAE decoder 解码。
 
-## 3. 三个实验目录的职责
+## 3. 实验目录的职责
 
 ### `jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01`
 
@@ -79,7 +80,7 @@ JiT-B/16 ablation：
 - Stage 2 为 Pixel-space JiT-B/16；
 - 支持 clean / noised / pred；
 - 支持 `MODEL=JiT-L/16`，RAEv2 的 1024 维 latent 可直接经 `grounding_proj` 映射到 JiT-L 的 1024 hidden size，无需新增线性层；
-- Pixel 的 label dropout 会同时屏蔽类别和 grounding，与默认采样 unconditional 一致；也可通过 `--cfg_branches_pixel v_1_1 v_0_1` 让 CFG 的 null-label 分支保留 grounding。
+- Pixel 对每个样本独立丢弃 label 和 grounding。两路概率由 `--label_drop_prob` 和 `--grounding_drop_p` 设置，默认均为 0.1。采样使用 `--cfg_branches_pixel 正分支 参考分支`。
 
 主要文件：
 
@@ -101,6 +102,10 @@ JiT-B/16 ablation：
 - 其他 block、类别前缀 token 和 Final Layer 使用全局 `t+y`，但选中层的残差特征会继续传播；
 - `model_jit.py` 实现选层，`sh/stage1_dinov3l_k7_raev2_stage2_jitb_0.75_1_pred_4567_e80.sh` 为已完成实验的训练入口，checkpoint 会记录并校验层号。
 
+### `jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate`
+
+沿用 `_select_layer` 的选层、训练和 CFG 接口。每个选中层对当前图像 patch 求均值，通过独立的两层 MLP 和 sigmoid 得到一个标量，仅缩放该样本的 grounding 项。默认 `[4,5,6,7]`，训练和采样输出使用 `patch-gate` 实验名。
+
 ### `PixelDiTv2_cond_RAEv2`
 
 PixelDiT2-H/16 scale 实验：
@@ -108,8 +113,8 @@ PixelDiT2-H/16 scale 实验：
 - 使用 PixelDiT2-H 主干、patch embedding、RoPE、context tokens 和 REPA；
 - 保留 `L = L_fm + 0.5 * L_cos`；
 - clean/noised/pred 均不使用额外 DINO time embedding；
-- 训练中始终保留 grounding，只有类别可能被替换为 null；
-- 采样默认 skip-grounding 用于基线对照，`--cfg_keep_grounding` 则让 null-label 分支保留同一 grounding，与训练 drop 一致；
+- 训练从初始化起独立丢弃 label 和 grounding，默认概率各为 0.1。Table 11 的历史 H 实验使用了 0.1 和 0；
+- 采样默认使用 `v_1_1 / v_0_0`，也可选择四个分支中的任意两个不同分支。
 - RAEv2 DiT 和 Pixel DiT 分阶段显示采样进度，仅 rank 0 输出。
 
 主要文件：
@@ -176,9 +181,7 @@ bash sh/sample_e60_keep_grounding_gpu1.sh
 2. 不要重新引入 `t_dino_pixel` embedding；corruption time 与 Pixel time 是不同概念。
 3. 保持 clean RGB 先由 `[-1,1]` 转为 `[0,1]`，再进行 ImageNet normalization 和 DINO 编码。
 4. 训练和采样的 latent normalization 必须与 RAEv2 stats 一致，checkpoint 会校验统计文件 SHA-256。
-5. 不要混淆两种 unconditional：
-   - JiT-B 默认是 null label + 屏蔽 grounding；
-   - H 可通过 `--cfg_keep_grounding` 使用 null label + 保留 grounding。
+5. 各实验使用相同的 Pixel CFG 记法。`v_y_g` 的第一位控制类别，第二位控制 grounding。`--cfg_branches_pixel v_1_1 v_0_1` 表示两路共享 grounding，只在类别方向进行引导。
 6. 不要改变 RAEv2 / Pixel sampler、CFG 或 interval，除非实验目的就是修改它们。
 7. `JiT-L/16` 只用于 `_01` 的模型规模消融，不要误用于 PixelDiT2-H 目录。
 8. 修改后先运行测试和 dry-run，再启动真实训练；正在运行的旧 Python 进程不会热加载新代码。

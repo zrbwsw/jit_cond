@@ -1,20 +1,18 @@
 """Pixel JiT with clean, noised, or DDT-predicted RAEv2 grounding."""
 import torch
 
+from pixel_conditioning import PixelConditioningMixin
 from model_jit import JiT_models
 from stage1.dinov3_k7_encoder import DINOv3Lk7Encoder
-
-
-CFG_BRANCHES_PIXEL = ("v_1_1", "v_0_1", "v_1_0", "v_0_0")
 
 
 def sample_logit_normal(batch_size, device, mean, std):
     return torch.sigmoid(torch.randn(batch_size, device=device) * std + mean)
 
 
-class Denoiser(torch.nn.Module):
+class Denoiser(PixelConditioningMixin, torch.nn.Module):
     def __init__(self, args):
-        super().__init__()
+        super().__init__(args)
         self.dino_encoder = DINOv3Lk7Encoder(
             input_size=args.img_size,
             weights_path=getattr(args, "dino_encoder_weights_path", None),
@@ -40,18 +38,9 @@ class Denoiser(torch.nn.Module):
             grounding_dim=self.grounding_dim,
         )
         self.img_size = args.img_size
-        self.num_classes = args.class_num
-        self.label_drop_prob = args.label_drop_prob
         self.t_mean_pixel, self.t_std_pixel = args.t_mean_pixel, args.t_std_pixel
         self.noise_scale_pixel = args.noise_scale_pixel
-        self.t_eps = args.t_eps
         self.steps_pixel, self.method_pixel = args.steps_pixel, args.sampling_method_pixel
-        self.cfg_pixel = args.cfg_pixel
-        self.cfg_branches_pixel = tuple(getattr(args, "cfg_branches_pixel", ("v_1_1", "v_0_0")))
-        if (len(self.cfg_branches_pixel) != 2 or len(set(self.cfg_branches_pixel)) != 2
-                or any(branch not in CFG_BRANCHES_PIXEL for branch in self.cfg_branches_pixel)):
-            raise ValueError(f"CFG branches must be two distinct values from {CFG_BRANCHES_PIXEL}")
-        self.cfg_interval_pixel = (args.interval_min_pixel, args.interval_max_pixel)
         self.method_dino = "raev2"
         self.steps_dino = 100
         self.cfg_dino = 1.0
@@ -68,12 +57,6 @@ class Denoiser(torch.nn.Module):
         super().train(mode)
         self.dino_encoder.eval()
         return self
-
-    def drop_labels_with_mask(self, labels):
-        if self.training and self.label_drop_prob > 0:
-            mask = torch.rand(labels.size(0), device=labels.device) >= self.label_drop_prob
-            return torch.where(mask, labels, self.num_classes), mask
-        return labels, torch.ones(labels.size(0), dtype=torch.bool, device=labels.device)
 
     @torch.no_grad()
     def encode_grounding(self, x):
@@ -129,12 +112,12 @@ class Denoiser(torch.nn.Module):
 
     def forward(self, x, labels):
         grounding_tokens, t_d_p = self.prepare_grounding_pixel(x, labels)
-        labels_dropped, keep_mask = self.drop_labels_with_mask(labels)
+        labels_dropped, grounding_drop = self.drop_pixel_condition(labels)
         t_p = sample_logit_normal(x.size(0), x.device, self.t_mean_pixel, self.t_std_pixel).view(-1, 1, 1, 1)
         z_p = t_p * x + (1 - t_p) * torch.randn_like(x) * self.noise_scale_pixel
         x_pred = self.net(
             z_p, t_p.flatten(), labels_dropped,
-            grounding_tokens=grounding_tokens, grounding_mask=keep_mask,
+            grounding_tokens=grounding_tokens, grounding_mask=~grounding_drop,
         )
         denominator = (1 - t_p).clamp_min(self.t_eps)
         target_v = (x - z_p) / denominator
@@ -164,26 +147,9 @@ class Denoiser(torch.nn.Module):
         return self._step_pixel(z_p, ts_p[-2], ts_p[-1], labels, grounding_tokens,
                                 heun=False)
 
-    def _forward_cfg_branch(self, branch, z_p, t_p, labels, grounding_tokens):
-        use_label = branch in ("v_1_1", "v_1_0")
-        use_grounding = branch in ("v_1_1", "v_0_1")
-        branch_labels = labels if use_label else torch.full_like(labels, self.num_classes)
-        condition_kwargs = {"grounding_tokens": grounding_tokens}
-        if not use_grounding:
-            condition_kwargs["grounding_mask"] = False
-        return self.net(z_p, t_p.flatten(), branch_labels, **condition_kwargs)
-
-    def _velocity_pixel(self, z_p, t_p, labels, grounding_tokens):
-        positive_branch, reference_branch = self.cfg_branches_pixel
-        x_positive = self._forward_cfg_branch(positive_branch, z_p, t_p, labels, grounding_tokens)
-        x_reference = self._forward_cfg_branch(reference_branch, z_p, t_p, labels, grounding_tokens)
-        denominator = (1 - t_p).clamp_min(self.t_eps)
-        v_positive = (x_positive - z_p) / denominator
-        v_reference = (x_reference - z_p) / denominator
-        low, high = self.cfg_interval_pixel
-        mask = (t_p < high) & ((low == 0) | (t_p > low))
-        scale = torch.where(mask, self.cfg_pixel, 1.0)
-        return v_reference + scale * (v_positive - v_reference)
+    def _predict_pixel(self, x, t, labels, grounding_tokens, use_grounding):
+        return self.net(x, t, labels, grounding_tokens=grounding_tokens,
+                        grounding_mask=None if use_grounding else False)
 
     def _step_pixel(self, z_p, t_p, t_p_next, labels, grounding_tokens, heun):
         v = self._velocity_pixel(z_p, t_p, labels, grounding_tokens)

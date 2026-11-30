@@ -3,6 +3,7 @@ import torch
 from torch import nn
 from tqdm import tqdm
 
+from pixel_conditioning import PixelConditioningMixin
 from pixeldit2_c2i import PixelDiT2
 from repa import REPATeacher, build_repa_projection, repa_cosine_loss
 from stage1.dinov3_k7_encoder import DINOv3Lk7Encoder
@@ -20,13 +21,12 @@ def _progress_disabled():
             and torch.distributed.get_rank() != 0)
 
 
-class Denoiser(nn.Module):
+class Denoiser(PixelConditioningMixin, nn.Module):
     def __init__(self, args):
-        super().__init__()
+        super().__init__(args)
         if args.img_size != 256:
             raise ValueError("PixelDiT2-H/16 requires 256×256 input images")
         self.img_size = args.img_size
-        self.num_classes = args.class_num
         self.condition_mode_pixel = args.condition_mode_pixel
         self.noise_beta_dino_pixel = args.noise_beta_dino_pixel
         self.net = PixelDiT2(num_classes=args.class_num, attn_dropout=args.attn_dropout,
@@ -45,12 +45,9 @@ class Denoiser(nn.Module):
                 self.repa_encoder = REPATeacher(
                     weights_path=args.repa_encoder_weights_path,
                 ).requires_grad_(False).eval()
-        self.label_drop_prob = args.label_drop_prob
         self.t_mean_pixel, self.t_std_pixel = args.t_mean_pixel, args.t_std_pixel
-        self.noise_scale_pixel, self.t_eps = args.noise_scale_pixel, args.t_eps
-        self.steps_pixel, self.cfg_pixel = args.steps_pixel, args.cfg_pixel
-        self.cfg_keep_grounding = args.cfg_keep_grounding
-        self.cfg_interval_pixel = (args.interval_min_pixel, args.interval_max_pixel)
+        self.noise_scale_pixel = args.noise_scale_pixel
+        self.steps_pixel = args.steps_pixel
         self.ema_decay = args.ema_decay
         self.ema_params = None
         self.raev2_checkpoint = args.raev2_checkpoint
@@ -85,18 +82,17 @@ class Denoiser(nn.Module):
             raise RuntimeError("Training requires the clean DINOv3 grounding encoder")
         clean = (x + 1.0) * 0.5
         grounding, t_d_p = self.prepare_grounding_pixel(clean, labels)
-        if self.training:
-            class_drop = torch.rand(labels.shape, device=labels.device) < self.label_drop_prob
-            labels = torch.where(class_drop, self.num_classes, labels)
+        labels, grounding_drop = self.drop_pixel_condition(labels)
         t = torch.sigmoid(torch.randn(x.shape[0], device=x.device, dtype=torch.float32)
                           * self.t_std_pixel + self.t_mean_pixel).view(-1, 1, 1, 1)
         noise = torch.randn_like(x) * self.noise_scale_pixel
         x_t = t * x + (1 - t) * noise
         if self.repa_encoder is None:
-            prediction = self.net(x_t, t.flatten(), labels, grounding_tokens=grounding)
+            prediction = self.net(x_t, t.flatten(), labels, grounding_tokens=grounding,
+                                  skip_grounding_mask=grounding_drop)
         else:
             prediction, features = self.net(x_t, t.flatten(), labels, grounding_tokens=grounding,
-                                            repa_align_layer=self.repa_align_layer)
+                                            skip_grounding_mask=grounding_drop, repa_align_layer=self.repa_align_layer)
         scale = (1 - t).clamp_min(self.t_eps)
         velocity = (x - x_t) / scale
         velocity_pred = (prediction - x_t) / scale
@@ -130,32 +126,24 @@ class Denoiser(nn.Module):
                                                  device=labels.device)
         ts = torch.linspace(0.0, 1.0, self.steps_pixel + 1, device=x.device, dtype=x.dtype)
         ts = ts.view(-1, 1, 1, 1, 1).expand(-1, len(labels), -1, -1, -1)
-        null_labels = torch.full_like(labels, self.num_classes)
         with tqdm(total=self.steps_pixel, desc="Pixel DiT sampling", unit="step",
                   dynamic_ncols=True, leave=True, disable=_progress_disabled()) as progress:
             for i in range(self.steps_pixel):
                 t, t_next = ts[i], ts[i + 1]
                 dt = t_next - t
-                v = self._velocity(x, t, labels, null_labels, grounding)
+                v = self._velocity_pixel(x, t, labels, grounding)
                 x_euler = x + dt * v
                 if i == self.steps_pixel - 1:
                     progress.update(1)
                     return x_euler
-                v_next = self._velocity(x_euler, t_next, labels, null_labels, grounding)
+                v_next = self._velocity_pixel(x_euler, t_next, labels, grounding)
                 x = x + dt * 0.5 * (v + v_next)
                 progress.update(1)
 
-    def _velocity(self, x, t, labels, null_labels, grounding):
-        scale = (1 - t).clamp_min(self.t_eps)
-        condition_kwargs = {"grounding_tokens": grounding}
-        v_cond = (self.net(x, t.flatten(), labels, **condition_kwargs) - x) / scale
-        # 保留 grounding 时，两路共用同一组 patch tokens，只替换类别标签。
-        null_kwargs = condition_kwargs if self.cfg_keep_grounding else {"skip_grounding": True}
-        v_null = (self.net(x, t.flatten(), null_labels, **null_kwargs) - x) / scale
-        low, high = self.cfg_interval_pixel
-        inside = (t < high) & ((t > low) | (low <= 0))
-        guidance = torch.where(inside, self.cfg_pixel, 1.0)
-        return v_null + guidance * (v_cond - v_null)
+    def _predict_pixel(self, x, t, labels, grounding_tokens, use_grounding):
+        if use_grounding:
+            return self.net(x, t, labels, grounding_tokens=grounding_tokens)
+        return self.net(x, t, labels, skip_grounding=True)
 
     @torch.no_grad()
     def update_ema(self):

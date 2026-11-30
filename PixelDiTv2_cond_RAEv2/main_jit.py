@@ -2,6 +2,7 @@
 import argparse
 from pathlib import Path
 
+from pixel_conditioning import add_pixel_conditioning_args, probability, validate_cfg_branches
 from resource_paths import PROJECT_ROOT, asset_defaults
 
 
@@ -17,7 +18,8 @@ def get_args_parser():
     p.add_argument('--class_num', choices=[1000], default=1000, type=int)
     p.add_argument('--attn_dropout', default=0., type=float)
     p.add_argument('--proj_dropout', default=0.2, type=float)
-    p.add_argument('--label_drop_prob', default=0.1, type=float)
+    p.add_argument('--label_drop_prob', default=0.1, type=probability)
+    add_pixel_conditioning_args(p)
     p.add_argument('--repa_weight', default=0.5, type=float)
     p.add_argument('--repa_align_layer', default=8, type=int)
     p.add_argument('--t_mean_pixel', default=-0.8, type=float)
@@ -27,8 +29,6 @@ def get_args_parser():
     p.add_argument('--steps_pixel', default=50, type=int)
     p.add_argument('--sampling_method_pixel', choices=['heun'], default='heun')
     p.add_argument('--cfg_pixel', default=2.4, type=float)
-    p.add_argument('--cfg_keep_grounding', action='store_true',
-                   help='Reuse the conditional grounding on the Pixel CFG null-label branch')
     p.add_argument('--interval_min_pixel', default=0.125, type=float)
     p.add_argument('--interval_max_pixel', default=0.9, type=float)
     p.add_argument('--epochs', default=160, type=int)
@@ -65,6 +65,7 @@ def get_args_parser():
 
 def validate_args(args):
     from util.training import resolve_checkpoint
+    validate_cfg_branches(args.cfg_branches_pixel)
     for name in ('epochs', 'batch_size', 'accum_steps', 'log_freq', 'save_interval', 'save_last_freq',
                  'num_images', 'gen_bsz', 'steps_pixel', 'eval_freq', 'dist_timeout', 'lr', 'noise_scale_pixel'):
         if getattr(args, name) <= 0:
@@ -117,8 +118,8 @@ def main(args):
         if checkpoint:
             out = checkpoint.parent
             if args.evaluate_gen:
-                suffix = '-keep-grounding' if args.cfg_keep_grounding else ''
-                out = out / f'eval-{checkpoint.stem}{suffix}'
+                branches = "-".join(args.cfg_branches_pixel)
+                out = out / f'eval-{checkpoint.stem}-{branches}'
         else:
             condition_suffix = '' if args.condition_mode_pixel == 'clean' else f'-{args.condition_mode_pixel}'
             out = PROJECT_ROOT / 'checkpoints' / f'stage1-dinov3l-k7-raev2-stage2-pixeldith{condition_suffix}-e{args.epochs}'

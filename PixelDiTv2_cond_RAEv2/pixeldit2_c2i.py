@@ -125,6 +125,7 @@ class PixelDiT2(nn.Module):
         grounding_tokens: Optional[torch.Tensor] = None,
         skip_grounding: bool = False,
         repa_align_layer: Optional[int] = None,
+        skip_grounding_mask: Optional[torch.Tensor] = None,
     ):
         """Optionally return patch features from the specified one-based REPA layer."""
         batch, channels, height, width = x.shape
@@ -147,6 +148,9 @@ class PixelDiT2(nn.Module):
                 actual = None if grounding_tokens is None else tuple(grounding_tokens.shape)
                 raise ValueError(f"Expected grounding_tokens of shape {expected}, got {actual}")
             c = self._grounded_condition(grounding_tokens, t_emb, y_emb)
+            if skip_grounding_mask is not None:
+                null_c = self._null_condition(t_emb, y_emb, num_patches)
+                c = torch.where(skip_grounding_mask.view(batch, 1, 1), null_c, c)
 
         s = self.s_embedder(
             F.unfold(x, kernel_size=self.patch_size, stride=self.patch_size).transpose(1, 2)

@@ -1,4 +1,6 @@
 """Exercise the JiT wrapper with synthetic features and no external checkpoints."""
+from itertools import permutations
+
 import pytest
 import torch
 from torch import nn
@@ -80,7 +82,6 @@ def test_trainable_params_loss_and_resume(pipeline, tmp_path):
     raw = checkpoint_io.read_checkpoint(path)
     raw["args"].pop("condition_mode_pixel")
     raw["args"].pop("noise_beta_dino_pixel")
-    raw["args"].pop("cfg_keep_grounding")
     checkpoint_io.resume_model(restored, restored_opt, raw, args)
     assert args.start_epoch == 7
     assert restored_opt.state_dict()['state'].keys() == opt.state_dict()['state'].keys()
@@ -90,20 +91,35 @@ def test_trainable_params_loss_and_resume(pipeline, tmp_path):
         for name, ema in model.ema_params.items():
             torch.testing.assert_close(restored.get_parameter(name), ema)
     args.evaluate_gen = True
-    args.cfg_keep_grounding = True
+    args.cfg_branches_pixel = ["v_1_1", "v_0_1"]
     sampling_model = denoiser.Denoiser(args)
     checkpoint_io.resume_model(sampling_model, None, raw, args)
-    assert sampling_model.cfg_keep_grounding and sampling_model.ema_loaded_for_sampling
+    assert sampling_model.cfg_branches_pixel == ("v_1_1", "v_0_1") and sampling_model.ema_loaded_for_sampling
     (tmp_path / 'test-stats').write_bytes(b'another latent space')
     with pytest.raises(ValueError, match='statistic'):
         checkpoint_io.resume_model(restored, restored_opt, raw, args)
+
+
+@pytest.mark.parametrize("label_p, grounding_p", [(0, 0), (0, 1), (1, 0), (1, 1)])
+def test_pixel_training_grounding_dropout(pipeline, label_p, grounding_p):
+    pipeline.label_drop_prob = label_p
+    pipeline.grounding_drop_p = grounding_p
+    model = denoiser.Denoiser(pipeline).train()
+    calls = []
+    model.net.register_forward_pre_hook(
+        lambda _, inputs, kwargs: calls.append((inputs[2], kwargs['skip_grounding_mask'])),
+        with_kwargs=True)
+    model(torch.zeros(2, 3, 256, 256), torch.tensor([7, 11]))
+    labels, mask = calls[0]
+    assert labels.tolist() == ([pipeline.class_num] * 2 if label_p else [7, 11])
+    assert mask.tolist() == [bool(grounding_p)] * 2
 
 
 @pytest.mark.parametrize('keep_grounding', [False, True])
 def test_heun_reuses_one_semantic_sample(pipeline, keep_grounding):
     args = pipeline
     args.evaluate_gen = True
-    args.cfg_keep_grounding = keep_grounding
+    args.cfg_branches_pixel = ["v_1_1", "v_0_1" if keep_grounding else "v_0_0"]
     model = denoiser.Denoiser(args).eval()
     assert model.dino_encoder is model.repa_encoder is None
     labels = torch.tensor([13])
@@ -142,20 +158,29 @@ def test_heun_reuses_one_semantic_sample(pipeline, keep_grounding):
         assert all(kw == {'skip_grounding': True} for _, _, kw in uncond)
 
 
-def test_pixel_cfg_interval_and_velocity_scale(pipeline):
+@pytest.mark.parametrize("positive, reference", list(permutations(("v_1_1", "v_0_1", "v_1_0", "v_0_0"), 2)))
+def test_pixel_cfg_interval_and_velocity_scale(pipeline, positive, reference):
     args = pipeline
     args.evaluate_gen = True
+    args.cfg_branches_pixel = [positive, reference]
     model = denoiser.Denoiser(args)
+    tokens = torch.ones(5, 4, 8)
 
     class BranchPredictions(nn.Module):
         def forward(self, x, t, y, grounding_tokens=None, skip_grounding=False):
-            return torch.zeros_like(x) if skip_grounding else torch.ones_like(x)
+            if not skip_grounding:
+                assert grounding_tokens is tokens
+            value = 2 * (y != args.class_num).float() + int(not skip_grounding)
+            return value.view_as(x)
 
     model.net = BranchPredictions()
     times = torch.tensor([0, 0.125, 0.5, 0.9, 0.99]).view(-1, 1, 1, 1)
     labels = torch.zeros(len(times), dtype=torch.long)
-    v = model._velocity(torch.zeros_like(times), times, labels, labels + 1000, None)
-    expected = torch.tensor([1, 1, 2.4, 1, 1]).view_as(times) / (1 - times).clamp_min(0.05)
+    v = model._velocity_pixel(torch.zeros_like(times), times, labels, tokens)
+    codes = {"v_1_1": 3, "v_0_1": 1, "v_1_0": 2, "v_0_0": 0}
+    pos, ref = codes[positive], codes[reference]
+    guided = ref + args.cfg_pixel * (pos - ref)
+    expected = torch.tensor([pos, pos, guided, pos, pos]).view_as(times) / (1 - times).clamp_min(0.05)
     torch.testing.assert_close(v, expected)
 
 
@@ -167,7 +192,8 @@ def test_release_configuration():
     assert (args.repa_align_layer, args.repa_weight) == (8, 0.5)
     assert (args.t_mean_pixel, args.t_std_pixel, args.noise_scale_pixel, args.t_eps) == (-0.8, 0.8, 1.0, 0.05)
     assert (args.steps_pixel, args.cfg_pixel, args.interval_min_pixel, args.interval_max_pixel) == (50, 2.4, 0.125, 0.9)
-    assert not args.cfg_keep_grounding
+    assert args.grounding_drop_p == 0.1
+    assert args.cfg_branches_pixel == ["v_1_1", "v_0_0"]
     assert args.lr == 2e-4 and args.warmup_steps == 6255 and args.ema_decay == 0.9999
     assert (args.batch_size, args.accum_steps) == (128, 1)
 
@@ -200,7 +226,7 @@ def test_generation_uses_sampled_tokens_only(pipeline, mode, keep_grounding):
     args = pipeline
     args.condition_mode_pixel = mode
     args.evaluate_gen = True
-    args.cfg_keep_grounding = keep_grounding
+    args.cfg_branches_pixel = ["v_1_1", "v_0_1" if keep_grounding else "v_0_0"]
     model = denoiser.Denoiser(args).eval()
     model.steps_pixel = 1
     model.raev2_sampler = type('Sampler', (), {

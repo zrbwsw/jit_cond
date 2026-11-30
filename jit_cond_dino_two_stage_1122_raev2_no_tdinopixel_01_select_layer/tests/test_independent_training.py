@@ -1,4 +1,5 @@
 import copy
+from itertools import permutations
 from pathlib import Path
 
 import main_jit
@@ -51,7 +52,7 @@ def args(tmp_path):
     args.output_dir = str(tmp_path)
     args.device = "cpu"
     args.class_num = 4
-    args.label_drop_prob = 0.0
+    args.label_drop_prob = args.grounding_drop_p = 0.0
     args.steps_pixel = 2
     args.latent_spec = latent_spec(args)
     return args
@@ -90,11 +91,31 @@ def test_clean_grounding_and_gradient(args):
 
 
 def test_dropout_masks_grounding(args):
-    args.label_drop_prob = 1.0
+    args.grounding_drop_p = 1.0
     model = denoiser.Denoiser(args).train()
     model(*batch())
     _, mask = model.net.calls[0]
     assert not mask.any()
+
+
+def test_independent_pixel_masks(args):
+    args.label_drop_prob = args.grounding_drop_p = 0.5
+    model = denoiser.Denoiser(args).train()
+    labels = torch.arange(128) % args.class_num
+    torch.manual_seed(73)
+    expected_labels = torch.rand(labels.shape) >= 0.5
+    expected_grounding = torch.rand(labels.shape) >= 0.5
+    torch.manual_seed(73)
+    dropped_labels, grounding_drop = model.drop_pixel_condition(labels)
+    grounding_keep = ~grounding_drop
+    torch.testing.assert_close(dropped_labels, torch.where(expected_labels, labels, args.class_num))
+    torch.testing.assert_close(grounding_keep, expected_grounding)
+    assert set(zip(expected_labels.tolist(), grounding_keep.tolist())) == {
+        (True, True), (False, True), (True, False), (False, False),
+    }
+    kept_labels, grounding_drop = model.eval().drop_pixel_condition(labels)
+    torch.testing.assert_close(kept_labels, labels)
+    assert not grounding_drop.any()
 
 
 def test_generate_uses_conditional_and_unconditional_branches(args):
@@ -108,6 +129,32 @@ def test_generate_uses_conditional_and_unconditional_branches(args):
     assert len(model.net.calls) == 2
     assert model.net.calls[0][1] is None
     assert model.net.calls[1][1] is False
+
+
+@pytest.mark.parametrize("positive, reference", list(permutations(("v_1_1", "v_0_1", "v_1_0", "v_0_0"), 2)))
+def test_pixel_cfg_pair(args, positive, reference):
+    args.cfg_branches_pixel = [positive, reference]
+    model = denoiser.Denoiser(args).eval()
+    labels = torch.tensor([1, 2])
+    t = torch.tensor([0.0, 0.5]).view(2, 1, 1, 1)
+    tokens = torch.ones(2, 4, 8)
+
+    def predict(x, time, y, grounding_tokens=None, grounding_mask=None):
+        assert grounding_tokens is tokens
+        value = 2 * (y != args.class_num).float() + int(grounding_mask is not False)
+        return value.view_as(x)
+
+    model.net.forward = predict
+    codes = {"v_1_1": 3, "v_0_1": 1, "v_1_0": 2, "v_0_0": 0}
+    pos, ref = codes[positive], codes[reference]
+    expected = torch.tensor([pos, ref + args.cfg_pixel * (pos - ref)]).view_as(t) / (1 - t)
+    torch.testing.assert_close(model._velocity_pixel(torch.zeros_like(t), t, labels, tokens), expected)
+
+
+def test_cfg_branches_must_be_distinct(args):
+    args.cfg_branches_pixel = ["v_1_1", "v_1_1"]
+    with pytest.raises(ValueError, match="two distinct"):
+        validate_args(args)
 
 
 def test_missing_raev2_sampling_config_fails_clearly(args):

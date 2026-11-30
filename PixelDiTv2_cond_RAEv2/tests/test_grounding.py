@@ -45,3 +45,20 @@ def test_patch_condition_and_repa_features():
             handle.remove()
     with pytest.raises(ValueError, match="grounding_tokens"):
         net(x, t, y, tokens[:, :-1])
+
+
+def test_per_sample_grounding_mask_reaches_adaln():
+    net = PixelDiT2(hidden_size=16, num_heads=2, depth=2, in_context_start=1).eval()
+    x = torch.zeros(2, 3, 256, 256)
+    t, y = torch.tensor([0.2, 0.8]), torch.tensor([42, 1000])
+    tokens = torch.ones(2, 256, 1024)
+    conditions = []
+    net.patch_blocks[0].register_forward_pre_hook(lambda _, args: conditions.append(args[1]))
+    with torch.no_grad():
+        net(x, t, y, tokens, skip_grounding_mask=torch.tensor([True, False]))
+        net(x, t, y, skip_grounding=True)
+        net(x, t, y, tokens)
+    mixed, null, grounded = conditions
+    torch.testing.assert_close(mixed[0], null[0])
+    torch.testing.assert_close(mixed[1], grounded[1])
+    assert not torch.allclose(grounded[0], null[0])

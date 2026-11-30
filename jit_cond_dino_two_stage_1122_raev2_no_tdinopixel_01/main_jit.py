@@ -6,8 +6,9 @@ import time
 
 import torch
 
+from pixel_conditioning import add_pixel_conditioning_args, validate_cfg_branches
 from checkpoint_io import initialize_ema, latent_spec, load_branch, read_checkpoint, resume_model
-from denoiser import CFG_BRANCHES_PIXEL, Denoiser
+from denoiser import Denoiser
 from engine_jit import evaluate
 from util.train_epoch import train_one_epoch
 from util.training import (
@@ -20,6 +21,7 @@ def get_args_parser():
     parser = argparse.ArgumentParser(description='Stage 2: train Pixel JiT with frozen DINOv3-L k=7 encoder')
     parser.set_defaults(training_stage='pixel')
     add_training_args(parser, epochs=200)
+    add_pixel_conditioning_args(parser)
 
     # DINOv3-L k=7 encoder 参数
     parser.add_argument('--dino_stat_path', required=True,
@@ -46,9 +48,6 @@ def get_args_parser():
     parser.add_argument('--steps_pixel', '--num_sampling_steps', default=50, type=int)
     parser.add_argument('--sampling_method_pixel', '--sampling_method', default='heun', choices=['euler', 'heun'])
     parser.add_argument('--cfg_pixel', '--cfg', default=2.9, type=float)
-    parser.add_argument('--cfg_branches_pixel', nargs=2, default=['v_1_1', 'v_0_0'],
-                        choices=CFG_BRANCHES_PIXEL, metavar='BRANCH',
-                        help='CFG positive and reference velocities; bits select class label and grounding')
     parser.add_argument('--interval_min_pixel', '--interval_min', default=0.1, type=float)
     parser.add_argument('--interval_max_pixel', '--interval_max', default=1.0, type=float)
 
@@ -109,6 +108,7 @@ def resolve_sample_dino_pixel_time(args):
 
 def validate_args(args):
     validate_training_args(args)
+    validate_cfg_branches(args.cfg_branches_pixel)
 
     # 检查统计文件
     if not Path(args.dino_stat_path).is_file():
@@ -123,8 +123,6 @@ def validate_args(args):
         raise ValueError('noise_beta_dino_pixel must be in (0, 1]')
     resolve_dino_pixel_time(args)
     resolve_sample_dino_pixel_time(args)
-    if len(args.cfg_branches_pixel) != 2 or len(set(args.cfg_branches_pixel)) != 2:
-        raise ValueError('--cfg_branches_pixel requires two distinct branches')
     if args.cache_raev2_latents and args.evaluate_gen:
         raise ValueError('--cache_raev2_latents is a standalone Stage 1 mode; do not use --evaluate_gen')
     if args.cache_raev2_latents and not args.latent_cache_dir:
@@ -155,7 +153,8 @@ def main(args):
         if checkpoint_path:
             folder = checkpoint_path.parent
             if args.evaluate_gen:
-                folder /= f'eval-{checkpoint_path.stem}'
+                branches = "-".join(args.cfg_branches_pixel)
+                folder /= f'eval-{checkpoint_path.stem}-{branches}'
         else:
             # 新训练：使用 RAEv2 dinov3l-k7
             pixel_size = args.model.removeprefix('JiT-').split('/', 1)[0].lower()

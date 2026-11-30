@@ -4,6 +4,8 @@
 
 ## 训练
 
+训练脚本通过 `LABEL_DROP_PROB` 和 `GROUNDING_DROP_P` 分别设置类别和 grounding 的独立丢弃概率，默认均为 0.1。同一样本的所有选中层共用一个 grounding mask。采样用 `--cfg_branches_pixel 正分支 参考分支` 选择两路速度，默认 `v_1_1 v_0_0`。
+
 在本目录运行。命名脚本沿用 Table 7 的 JiT-B/16、pred、均匀时间 U[0.75,1)、80 epoch、Pixel CFG 2.9 和 GPU2 八卡配置。使用与原实验相同的 ImageNet、DINO/RAEv2 权重及统计文件。若共享存储路径不同，通过 `DINO_STAT_PATH` 等原有环境变量指定。
 
 ```bash

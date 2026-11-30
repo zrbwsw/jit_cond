@@ -62,6 +62,7 @@ if [[ "${1:-}" != --dry-run ]]; then
     fi
 fi
 
+read -r -a cfg_branches <<< "${CFG_BRANCHES_PIXEL:-v_1_1 v_0_0}"
 args=(
     --data_path "$IMAGENET_ROOT"
     --dino_stat_path "$DINO_STAT_PATH"
@@ -76,9 +77,11 @@ args=(
     --output_dir "$OUTPUT_DIR"
     --batch_size 128 --blr 5e-5 --warmup_epochs 5 --num_workers 12
     --t_mean_pixel -0.8 --t_std_pixel 0.8 --noise_scale_pixel 1.0
-    --steps_pixel 50 --sampling_method_pixel heun --cfg_pixel "$JIT_CFG"
+    --steps_pixel 50 --sampling_method_pixel heun --cfg_pixel "$JIT_CFG" --cfg_branches_pixel "${cfg_branches[@]}"
     --interval_min_pixel 0.1 --interval_max_pixel 1.0
-    --label_drop_prob 0.1 --gen_bsz 256 --num_images 50000 --eval_freq 20
+    --label_drop_prob "${LABEL_DROP_PROB:-0.1}"
+    --grounding_drop_p "${GROUNDING_DROP_P:-0.1}"
+    --gen_bsz 256 --num_images 50000 --eval_freq 20
     --save_last_freq 5 --save_interval 80 --dist_timeout "$DIST_TIMEOUT_MINUTES"
     --online_eval
 )

@@ -8,7 +8,7 @@ import torch
 
 FORMAT = "PixelDiTv2_cond_RAEv2/v1"
 ARCH_FIELDS = ("model", "img_size", "class_num", "condition_mode_pixel")
-TRAIN_FIELDS = ("attn_dropout", "proj_dropout", "label_drop_prob", "t_mean_pixel",
+TRAIN_FIELDS = ("attn_dropout", "proj_dropout", "label_drop_prob", "grounding_drop_p", "t_mean_pixel",
                 "t_std_pixel", "t_eps", "noise_scale_pixel", "ema_decay", "repa_weight",
                 "repa_align_layer", "noise_beta_dino_pixel")
 

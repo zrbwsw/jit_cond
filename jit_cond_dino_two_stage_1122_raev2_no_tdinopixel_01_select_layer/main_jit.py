@@ -6,6 +6,7 @@ import time
 
 import torch
 
+from pixel_conditioning import add_pixel_conditioning_args, validate_cfg_branches
 from checkpoint_io import initialize_ema, latent_spec, load_branch, read_checkpoint, resume_model
 from denoiser import Denoiser
 from model_jit import DEFAULT_GROUNDING_LAYERS
@@ -21,6 +22,7 @@ def get_args_parser():
     parser = argparse.ArgumentParser(description='Stage 2: train Pixel JiT with frozen DINOv3-L k=7 encoder')
     parser.set_defaults(training_stage='pixel')
     add_training_args(parser, epochs=200)
+    add_pixel_conditioning_args(parser)
 
     # DINOv3-L k=7 encoder 参数
     parser.add_argument('--dino_stat_path', required=True,
@@ -80,6 +82,7 @@ def resolve_dino_pixel_time(args):
 
 def validate_args(args):
     validate_training_args(args)
+    validate_cfg_branches(args.cfg_branches_pixel)
     args.grounding_layers = sorted(args.grounding_layers)
 
     # 检查统计文件
@@ -118,7 +121,8 @@ def main(args):
         if checkpoint_path:
             folder = checkpoint_path.parent
             if args.evaluate_gen:
-                folder /= f'eval-{checkpoint_path.stem}'
+                branches = "-".join(args.cfg_branches_pixel)
+                folder /= f'eval-{checkpoint_path.stem}-{branches}'
         else:
             # 新训练：使用 RAEv2 dinov3l-k7
             pixel_size = args.model.removeprefix('JiT-').split('/', 1)[0].lower()

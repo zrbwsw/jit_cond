@@ -7,6 +7,7 @@ import torch
 from torch.utils.tensorboard import SummaryWriter
 from torchvision import datasets, transforms
 
+from pixel_conditioning import probability
 from resource_paths import imagenet_root
 from util.crop import center_crop_arr
 from util import misc
@@ -18,7 +19,7 @@ def add_training_args(parser, *, epochs):
     parser.add_argument('--attn_dropout', default=0.0, type=float)
     parser.add_argument('--proj_dropout', default=0.0, type=float)
     parser.add_argument('--t_eps', default=5e-2, type=float)
-    parser.add_argument('--label_drop_prob', default=0.1, type=float)
+    parser.add_argument('--label_drop_prob', default=0.1, type=probability)
     parser.add_argument('--epochs', default=epochs, type=int)
     parser.add_argument('--warmup_epochs', default=5, type=int)
     parser.add_argument('--batch_size', default=128, type=int)

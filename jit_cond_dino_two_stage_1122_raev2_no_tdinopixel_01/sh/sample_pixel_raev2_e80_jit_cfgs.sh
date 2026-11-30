@@ -18,6 +18,11 @@ STEPS_PIXEL="${STEPS_PIXEL:-50}"
 SEED="${SEED:-0}"
 read -r -a cfgs <<< "${CFGS:-2.1 2.3}"
 read -r -a cfg_branches <<< "${CFG_BRANCHES_PIXEL:-v_1_1 v_0_0}"
+if [[ ${#cfg_branches[@]} -ne 2 || ! ${cfg_branches[0]} =~ ^v_[01]_[01]$ ||
+      ! ${cfg_branches[1]} =~ ^v_[01]_[01]$ || ${cfg_branches[0]} == "${cfg_branches[1]}" ]]; then
+    echo 'CFG_BRANCHES_PIXEL requires two distinct v_y_g branches, positive then reference' >&2
+    exit 2
+fi
 if [[ $# -gt 1 || ( $# -eq 1 && "${1:-}" != --dry-run ) ]]; then
     echo '用法：CHECKPOINT=/abs/checkpoint-80.pth CFGS="2.1 2.3" bash sh/sample_pixel_raev2_e80_jit_cfgs.sh [--dry-run]' >&2
     exit 2
@@ -41,7 +46,7 @@ fi
 
 export PYTHONPATH="$PROJECT_ROOT:$RAEV2_ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
 for cfg in "${cfgs[@]}"; do
-    eval_dir="$(dirname "$CHECKPOINT")/eval_${CHECKPOINT_TAG}_jitcfg${cfg}_${RAEV2_DIR_TAG:-raev2}_euler100_pixelheun${STEPS_PIXEL}_image${NUM_IMAGES}"
+    eval_dir="$(dirname "$CHECKPOINT")/eval_${CHECKPOINT_TAG}_jitcfg${cfg}_${cfg_branches[0]}-${cfg_branches[1]}_${RAEV2_DIR_TAG:-raev2}_euler100_pixelheun${STEPS_PIXEL}_image${NUM_IMAGES}"
     args=(
         --checkpoint "$CHECKPOINT"
         --condition_mode_pixel "${CONDITION_MODE:-pred}" --noise_beta_dino_pixel "${NOISE_BETA_DINO_PIXEL:-0.25}"

@@ -6,6 +6,12 @@
 
 三种模式的 Pixel 条件均为 `E_pixel(t_pixel) + E_y(y) + W_g(z_cond)`。加噪时间只用于构造 latent，以及 pred 模式中冻结 DDT 的一步预测。
 
+Pixel 训练按 `--label_drop_prob` 和 `--grounding_drop_p` 为每个样本独立抽取两个 mask，默认概率各为 0.1。采样用 `--cfg_branches_pixel 正分支 参考分支` 从四个分支中选择有序的一对，默认 `v_1_1 v_0_0`。
+
+```bash
+EXP_NAME=jitb-independent-drop LABEL_DROP_PROB=0.1 GROUNDING_DROP_P=0.1 bash sh/train_pixel_raev2.sh --dry-run
+```
+
 ```bash
 bash sh/train_pixel_raev2.sh --dry-run
 GPU_HOST=agent-gpu-l2-1 bash sh/train_pixel_raev2.sh
