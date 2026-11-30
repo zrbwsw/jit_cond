@@ -1,16 +1,17 @@
 # PixelCond 实验结果与表格说明
 
-更新于 2026-11-29。本文按顺序对应 [exp1113.tex](exp1113.tex) 的 **Table 1–10**，记录已经由日志确认的实验结果。FID 越低越好，IS 越高越好；除特别说明外，指标均来自 50,000 张生成图片。
+更新于 2026-11-30。本文按顺序对应 [exp1113.tex](exp1113.tex) 的 **Table 1–12**，记录已经由日志确认的实验结果。FID 越低越好，IS 越高越好；除特别说明外，指标均来自 50,000 张生成图片。
 
 空白项表示尚未形成有效的对应指标，不用训练中的估计值代替。不同表的语义 encoder、条件构造、训练轮数、采样器和 CFG 不完全相同，比较时必须先核对这些设置。
 
 ## 最新结果摘要
 
-- **RAEv2 + JiT-B pred**：E80、Pixel CFG 2.0 时当前最佳为 **FID 2.9548、IS 237.0268**，优于 noised-B 的 3.2272 / 233.6044 和 clean-B E240 的 3.28 / 233.8。默认 CFG 2.9 时 E80 为 3.5434 / 232.7849。
-- **uniform pred（`U[0.75,1)`）**：E60 为 **FID 3.0998、IS 228.8103**；E80 尚未形成有效指标。
-- **fixed pred（`t_dino_pixel=0.75`）**：E40 为 **FID 3.8879、IS 220.0110**；E60/E80 尚未形成有效指标。
-- **PixelDiT2-H keep-grounding**：E60 为 **FID 1.8161、IS 240.4313**，E80 为 **FID 1.7331、IS 242.2704**。这与此前默认 skip-grounding 的 E60 FID 5.52 形成鲜明对比，说明训练与采样 unconditional 分支一致化的重要性。
-- 默认 skip-grounding 的 H 在 E60 仍差于 clean/noised JiT-B，但不能用这个结果概括 keep-grounding 的表现。
+- **select-layer pred（blocks 4–7）**：E80、Pixel CFG 2.0 为 **FID 2.3116、IS 237.0982**，是当前 JiT-B 系列最低 FID；全层注入的 uniform pred 为 2.3556 / 237.9241，FID 略高但 IS 略高。
+- **uniform pred（`U[0.75,1)`）**：E80、CFG 2.9 为 **2.9183 / 232.5809**，CFG 2.0 为 **2.3556 / 237.9241**。
+- **fixed pred（`t_dino_pixel=0.75`）**：E80、CFG 2.9 为 **3.4441 / 228.3252**，CFG 2.0 为 **2.5530 / 235.1281**。
+- **cached latent 推理加噪**：同一 clean cache 下，`U[0.75,1)` 为 **3.2575 / 224.8678**，固定 0.75 为 **14.2003 / 152.7864**；不加噪基线为 2.3556 / 237.9241。clean cache 改用 `v_1_1/v_1_0` 后为 **4.1269 / 219.0288**。
+- **`U[0.5,1)` pred**：E80、CFG 2.9 为 **2.9443 / 232.6001**；CFG 2.0 采样尚在运行，不提前填写结果。
+- **PixelDiT2-H keep-grounding**：E60 为 **FID 1.8161、IS 240.4313**，E80 为 **FID 1.7331、IS 242.2704**，明显优于此前默认 skip-grounding 的 E60 FID 5.52，说明训练与采样 unconditional 分支一致化的重要性。
 
 ## Table 1：语义内容与 AdaLN 注入方式
 
@@ -97,7 +98,7 @@ Training 先按 Table 5 的方式构造 noised latent，再由冻结的 RAEv2 DD
 | 80 | JiT CFG 2.9 | 3.54 | 232.8 |
 | 80 | JiT CFG 2.0 | **2.95** | **237.0** |
 
-更精确的 E80、CFG 2.0 日志值为 FID 2.9548、IS 237.0268。该结果优于同模型 noised 的 3.2272，但 IS 更高，比较时仍需同时保留两边的训练轮数和采样设置。
+更精确的 E80、CFG 2.0 日志值为 FID 2.9548、IS 237.0268。该结果优于同模型 noised 的 3.2272 / 233.6044，比较时仍需同时保留两边的训练轮数和采样设置。
 
 ## Table 7：uniform pred + JiT-B/16（`t_dino_pixel ~ U[0.75,1)`）
 
@@ -108,9 +109,21 @@ Training 先按 Table 5 的方式构造 noised latent，再由冻结的 RAEv2 DD
 | 20 | JiT CFG 2.9 | 12.44 | 165.8 |
 | 40 | JiT CFG 2.9 | 3.34 | 225.3 |
 | 60 | JiT CFG 2.9 | 3.10 | 228.8 |
-| 80 | 尚无有效指标 | — | — |
+| 80 | JiT CFG 2.9 | 2.92 | 232.6 |
+| 80 | JiT CFG 2.0 | **2.36** | **237.9** |
 
-更精确的 E60 日志值为 FID 3.0998、IS 228.8103。E80 尚未形成有效生成指标，不能与 Table 6 的最终 E80 结果直接比较。
+E80 更精确的日志值为：CFG 2.9 时 FID 2.9183、IS 232.5809；CFG 2.0 时 FID 2.3556、IS 237.9241。
+
+同一 checkpoint 还使用 50,000 个逐样本保存的 RAEv2 cached latents 做了推理消融。所有行均使用 JiT CFG 2.0、interval `[0.1,1]`；默认 CFG 分支为 `v_1_1/v_0_0`：
+
+| Cached grounding / CFG 分支 | FID | IS |
+| --- | ---: | ---: |
+| clean latent，默认 `v_1_1/v_0_0` | **2.36** | **237.9** |
+| latent 加噪，`t ~ U[0.75,1)` | 3.26 | 224.9 |
+| latent 加噪，固定 `t=0.75` | 14.20 | 152.8 |
+| clean latent，改为 `v_1_1/v_1_0` | 4.13 | 219.0 |
+
+对应精确值为 2.3556 / 237.9241、3.2575 / 224.8678、14.2003 / 152.7864 和 4.1269 / 219.0288。`v_1_1/v_0_1` 的脚本也已准备，但尚未形成有效指标。缓存生成和后续评估中的 RAEv2 sampler 实际是 **Euler 100**，不是目录旧标签曾使用的 Heun 100；Pixel 仍为 Heun 50。
 
 ## Table 8：fixed pred + JiT-B/16（`t_dino_pixel=0.75`）
 
@@ -120,12 +133,40 @@ Training 先按 Table 5 的方式构造 noised latent，再由冻结的 RAEv2 DD
 | --- | --- | ---: | ---: |
 | 20 | JiT CFG 2.9 | 14.92 | 148.5 |
 | 40 | JiT CFG 2.9 | 3.89 | 220.0 |
-| 60 | 尚无有效指标 | — | — |
-| 80 | 尚无有效指标 | — | — |
+| 60 | JiT CFG 2.9 | 3.51 | 226.8 |
+| 80 | JiT CFG 2.9 | 3.44 | 228.3 |
+| 80 | JiT CFG 2.0 | **2.55** | **235.1** |
 
-更精确的 E40 日志值为 FID 3.8879、IS 220.0110。E60/E80 尚未形成有效生成指标。
+E80 更精确的日志值为：CFG 2.9 时 FID 3.4441、IS 228.3252；CFG 2.0 时 FID 2.5530、IS 235.1281。固定 corruption time 的训练在 CFG 2.0 下优于 CFG 2.9，但仍弱于 Table 7 的 uniform pred。
 
-## Table 9：RAEv2 clean latent + PixelDiT2-H/16 + REPA
+## Table 9：pred + JiT-B/16（`t_dino_pixel ~ U[0.5,1)`）
+
+该组扩大训练时的 corruption 区间，clean latent 权重从 `U[0.5,1)` 采样，即噪声权重为 `(0,0.5]`。DDT 预测和 Pixel condition 形式与 Table 7 相同。
+
+| Pixel epoch | 采样设置 | FID | IS |
+| --- | --- | ---: | ---: |
+| 20 | JiT CFG 2.9 | 15.06 | 148.5 |
+| 40 | JiT CFG 2.9 | 3.40 | 224.8 |
+| 60 | JiT CFG 2.9 | 3.14 | 229.1 |
+| 80 | JiT CFG 2.9 | 2.94 | 232.6 |
+
+E80 更精确的日志值为 FID 2.9443、IS 232.6001。CFG 2.0 的离线采样仍在运行，尚未形成有效指标。
+
+## Table 10：只在中间四层注入 patch AdaLN
+
+该组在 JiT-B/16 的 blocks `4、5、6、7`（从 0 开始，即第 5–8 个 block）对 image patch 使用 `E_t(t)+E_y(y)+W_g(g_i)`。其他 block、类别前缀 token 和 Final Layer 只使用全局 `t+y`；选中层写入残差流的语义特征仍会传播到后续层。训练仍为 `U[0.75,1)` pred、80 epoch。
+
+| Pixel epoch | 采样设置 | FID | IS |
+| --- | --- | ---: | ---: |
+| 20 | JiT CFG 2.9 | 15.32 | 155.3 |
+| 40 | JiT CFG 2.9 | 3.22 | 226.5 |
+| 60 | JiT CFG 2.9 | 2.85 | 231.3 |
+| 80 | JiT CFG 2.9 | 2.75 | 233.4 |
+| 80 | JiT CFG 2.0 | **2.31** | **237.1** |
+
+E80、CFG 2.0 的精确日志值为 **FID 2.3116、IS 237.0982**。与 Table 7 全层注入的 2.3556 / 237.9241 相比，中间四层的 FID 略低、IS 略低，差异应结合两项指标和后续重复实验判断。
+
+## Table 11：RAEv2 clean latent + PixelDiT2-H/16 + REPA
 
 该组保留 PixelDiT2-H 主干和 REPA，损失为 `L = L_fm + 0.5 * L_cos`。Pixel sampling 使用 Heun-50、CFG 2.4、interval `[0.125,0.9]`。
 
@@ -148,14 +189,14 @@ Training 先按 Table 5 的方式构造 noised latent，再由冻结的 RAEv2 DD
 
 更精确的日志值为 E60 FID 1.8161、IS 240.4313，E80 FID 1.7331、IS 242.2704。该结果说明 H 的主要问题至少包含明显的 training-inference 条件不一致，而不能仅归因于模型规模或 RAEv2 grounding 本身。
 
-## Table 10：Cached reconstruction Pixel JiT
+## Table 12：Cached reconstruction Pixel JiT
 
-Table 10 使用离线 25-step Heun-reconstructed DINO patch tokens 作为 cached conditions：
+Table 12 使用离线 25-step Heun-reconstructed DINO patch tokens 作为 cached conditions：
 
 - E_D=80、E_P=80、JiT CFG 2.9：FID 5.59、IS 259.8。
 - 同 checkpoint、JiT CFG 2.1：FID 5.43、IS 260.6。
 
-该组用于评估缓存重建语义的有效性，与 RAEv2 系列使用的 latent space 和采样路径不同，不与 Table 4–9 直接混排排名。
+该组用于评估缓存重建语义的有效性，与 RAEv2 系列使用的 latent space 和采样路径不同，不与 Table 4–11 直接混排排名。
 
 ## 表格阅读与代码结构约定
 
@@ -164,13 +205,15 @@ Table 10 使用离线 25-step Heun-reconstructed DINO patch tokens 作为 cached
 - clean-val / clean-train reference 使用真实图片语义，不能与自由生成行直接视为相同任务。
 - `noised` 是直接注入加噪 latent；`pred` 是注入冻结语义模型的一步预测；两者 Inference 都使用完整语义采样结果。
 - `_no_tdinopixel` 表示不注入额外的 DINO 时间 embedding，并不表示取消 noised/pred 所需的 corruption time。
-- uniform/fixed pred 的 E80 和 H 后续默认分支结果尚未形成时不提前填写；keep-grounding 的 E80 已有独立有效采样。
-- `.tex` 在 Table 1–10 之后还保留 B/L comparison 和 related work 两张参考附表；它们不计入本文整理的实验表，也未在本次更新中删除。
+- `U[0.5,1)` pred 的 CFG 2.0 和 clean-cache `v_1_1/v_0_1` 尚未形成有效结果，不提前填写；select-layer 的 CFG 2.0 已有独立有效采样。
+- RAEv2 当前采样实现为 Euler 100；历史目录中的 `heun100` 仅是旧命名，不应解释为 Heun。新缓存和评估目录统一使用 `euler100`。
+- `.tex` 在 Table 1–12 之后还保留 B/L comparison 和 related work 两张参考附表；它们不计入本文整理的实验表，也未在本次更新中删除。
 
 当前代码结构：
 
 - Follow 源码：[JiT](JiT)、[RAEv2](RAEv2)、[PixelDiT](PixelDiT)。
 - JiT-B/16 ablation：[jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01](jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01)。
+- 中间层注入 ablation：[jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer](jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer)。
 - PixelDiT2-H scale 实验：[PixelDiTv2_cond_RAEv2](PixelDiTv2_cond_RAEv2)。
 
-GitHub 仅保留上述源码、两个实验目录及 `exp1113.tex` / `exp.md`；其他历史实验目录已按当前结构清理。两个实验目录上传代码、脚本和日志，不上传 checkpoint 或 TensorBoard event。
+GitHub 仅保留上述源码、三个实验目录及 `exp1113.tex` / `exp.md`；其他历史实验目录已按当前结构清理。实验目录上传代码、脚本和日志，不上传 checkpoint、TensorBoard event、latent cache 或采样图片。

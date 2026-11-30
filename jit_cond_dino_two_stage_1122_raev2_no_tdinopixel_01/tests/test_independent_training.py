@@ -7,7 +7,7 @@ from torch import nn
 
 import denoiser
 from checkpoint_io import initialize_ema, latent_spec, read_checkpoint, resume_model, use_ema
-from main_jit import get_args_parser, resolve_dino_pixel_time, validate_args
+from main_jit import get_args_parser, resolve_dino_pixel_time, resolve_sample_dino_pixel_time, validate_args
 from util.misc import add_weight_decay, save_model
 
 
@@ -108,6 +108,43 @@ def test_generate_uses_conditional_and_unconditional_branches(args):
     assert model.net.calls[1][1] is False
 
 
+@pytest.mark.parametrize(("branch", "use_label", "use_grounding"), [
+    ("v_0_1", False, True),
+    ("v_1_0", True, False),
+    ("v_0_0", False, False),
+])
+def test_generate_selects_cfg_reference_branch(args, branch, use_label, use_grounding):
+    args.cfg_branches_pixel = ["v_1_1", branch]
+    model = denoiser.Denoiser(args).eval()
+    model.steps_pixel = 1
+    model.sample_dino_latent = lambda labels: torch.ones(
+        len(labels), 1024, 16, 16, device=labels.device)
+    labels_seen = []
+    original_forward = model.net.forward
+
+    def tracked_forward(z, t, y, **kwargs):
+        labels_seen.append(y.detach().clone())
+        return original_forward(z, t, y, **kwargs)
+
+    model.net.forward = tracked_forward
+    labels = torch.tensor([0, 1])
+    model.generate(labels)
+    expected_labels = labels if use_label else torch.full_like(labels, args.class_num)
+    torch.testing.assert_close(labels_seen[0], labels)
+    torch.testing.assert_close(labels_seen[1], expected_labels)
+    assert model.net.calls[1][0] is model.net.calls[0][0]
+    if use_grounding:
+        assert model.net.calls[1][1] is None
+    else:
+        assert model.net.calls[1][1] is False
+
+
+def test_cfg_branches_must_be_distinct(args):
+    args.cfg_branches_pixel = ["v_1_1", "v_1_1"]
+    with pytest.raises(ValueError, match="two distinct"):
+        validate_args(args)
+
+
 def test_missing_raev2_sampling_config_fails_clearly(args):
     model = denoiser.Denoiser(args)
     with pytest.raises(ValueError, match="raev2_checkpoint and --raev2_config"):
@@ -118,6 +155,17 @@ def test_missing_raev2_sampling_config_fails_clearly(args):
     args.online_eval = False
     args.condition_mode_pixel = "pred"
     with pytest.raises(ValueError, match="raev2_checkpoint and --raev2_config"):
+        validate_args(args)
+
+
+def test_latent_cache_mode_bypasses_pixel_checkpoint(args):
+    args.cache_raev2_latents = True
+    args.latent_cache_dir = "latent-cache"
+    args.raev2_checkpoint = "teacher"
+    args.raev2_config = "teacher"
+    assert validate_args(args) is None
+    args.evaluate_gen = True
+    with pytest.raises(ValueError, match="standalone Stage 1"):
         validate_args(args)
 
 
@@ -197,6 +245,56 @@ def test_generation_uses_sampled_tokens_only(args, mode):
     assert len(model.net.calls) == 2
     assert model.net.calls[0][0] is model.net.calls[1][0]
     assert model.net.calls[1][1] is False
+
+
+@pytest.mark.parametrize(("fixed", "left", "right"), [(None, 0.75, 1.0), (0.75, None, None)])
+def test_generation_noises_sampled_latent(args, fixed, left, right):
+    args.sample_t_dino_pixel = fixed
+    args.sample_t_dino_pixel_left = left
+    args.sample_t_dino_pixel_right = right
+    model = denoiser.Denoiser(args).eval()
+    model.steps_pixel = 1
+    latent = torch.randn(2, 1024, 16, 16)
+    def fail_raev2_sampling(labels):
+        raise AssertionError("Cached generation must not invoke RAEv2")
+    model.sample_dino_latent = fail_raev2_sampling
+    labels = torch.tensor([0, 1])
+
+    torch.manual_seed(123)
+    model.generate(labels, latent=latent)
+    torch.manual_seed(123)
+    if fixed is None:
+        expected_t = left + (right - left) * torch.rand(len(labels))
+    else:
+        expected_t = torch.full((len(labels),), fixed)
+    expected = expected_t.view(-1, 1, 1, 1) * latent
+    expected = expected + (1 - expected_t.view(-1, 1, 1, 1)) * torch.randn_like(latent)
+    expected_tokens = expected.flatten(2).transpose(1, 2)
+
+    torch.testing.assert_close(model.net.calls[0][0], expected_tokens)
+    assert model.net.calls[1][0] is model.net.calls[0][0]
+
+
+def test_sample_dino_pixel_time_defaults_and_validation(args):
+    resolve_sample_dino_pixel_time(args)
+    assert args.sample_t_dino_pixel is None
+    assert args.sample_t_dino_pixel_left is None
+    assert args.sample_t_dino_pixel_right is None
+
+    args.sample_t_dino_pixel_left = 0.75
+    resolve_sample_dino_pixel_time(args)
+    assert args.sample_t_dino_pixel_right == 1.0
+    args.sample_t_dino_pixel_right = 0.75
+    with pytest.raises(ValueError, match="sample_t_dino_pixel_left"):
+        resolve_sample_dino_pixel_time(args)
+
+    args.sample_t_dino_pixel_left = None
+    args.sample_t_dino_pixel_right = None
+    args.sample_t_dino_pixel = 0.75
+    resolve_sample_dino_pixel_time(args)
+    args.sample_t_dino_pixel = 1.5
+    with pytest.raises(ValueError, match="sample_t_dino_pixel must"):
+        resolve_sample_dino_pixel_time(args)
 
 
 def test_pred_grounding_uses_teacher_prediction(args):

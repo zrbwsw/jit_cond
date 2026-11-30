@@ -1,0 +1,121 @@
+/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/envs/irepa-py310-cu126-20261015/bin/python -m torch.distributed.run --standalone --nnodes=1 --nproc_per_node=8 main_jit.py --evaluate_gen --checkpoint /mnt/shared-storage-user/datafactory-share/gushishen/agent-z/jit_cond_ablation/jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer/checkpoints/stage1-raev2-dinov3l-k7-stage2-JiT-B-16-pred-e80-layers-4-5-6-7/checkpoint-80.pth --grounding_layers 4 5 6 7 --condition_mode_pixel pred --noise_beta_dino_pixel 0.25 --dino_stat_path /mnt/shared-storage-user/datafactory-share/gushishen/agent-z/jit_cond_ablation/jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer/../jit_cond_dino_two_stage_1122_raev2/stat/dinov3l_k7_imagenet1k_stats.pt --dino_encoder_weights_path /mnt/shared-storage-user/datafactory-share/gushishen/agent-z/Pixel_DIffusion/pretrain_models/dinov3_vitl16_pretrain_lvd1689m-8aa4cbdd.pth --dino_encoder_repo /mnt/shared-storage-user/datafactory-share/gushishen/agent-z/Pixel_DIffusion/Ours_BaseT_rmsnorm2_Residual_1016/SSL_code/dinov3 --raev2_checkpoint /mnt/shared-storage-user/datafactory-share/gushishen/agent-z/RAEv2/stage2/imagenet/dinov3l-k7/checkpoint.pt --raev2_config /mnt/shared-storage-user/datafactory-share/gushishen/agent-z/Pixel_DIffusion/RAEv2/configs/stage2/sampling/imagenet-dinov3l-k7.yaml --data_path /mnt/shared-storage-user/datafactory-share/gushishen/imagenet --output_dir /mnt/shared-storage-user/datafactory-share/gushishen/agent-z/jit_cond_ablation/jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer/checkpoints/stage1-raev2-dinov3l-k7-stage2-JiT-B-16-pred-e80-layers-4-5-6-7/eval_checkpoint-80_jitcfg2.0_raev2_euler100_pixelheun50_image50000 --seed 0 --steps_pixel 50 --sampling_method_pixel heun --cfg_pixel 2.0 --interval_min_pixel 0.1 --interval_max_pixel 1.0 --gen_bsz 256 --num_images 50000 --t_dino_pixel_left 0.75 --t_dino_pixel_right 1.0 
+| distributed init (rank 0): env://, gpu 0
+| distributed init (rank 2): env://, gpu 2
+[rank2]:[W1130 12:39:52.974316800 ProcessGroupNCCL.cpp:4715] [PG ID 0 PG GUID 0 Rank 2]  using GPU 2 as device used by this process is currently unknown. This can potentially cause a hang if this rank to GPU mapping is incorrect. You can pecify device_id in init_process_group() to force use of a particular device.
+| distributed init (rank 5): env://, gpu 5
+| distributed init (rank 1): env://, gpu 1
+[rank0]:[W1130 12:39:52.984304367 ProcessGroupNCCL.cpp:4715] [PG ID 0 PG GUID 0 Rank 0]  using GPU 0 as device used by this process is currently unknown. This can potentially cause a hang if this rank to GPU mapping is incorrect. You can pecify device_id in init_process_group() to force use of a particular device.
+[rank5]:[W1130 12:39:52.985894063 ProcessGroupNCCL.cpp:4715] [PG ID 0 PG GUID 0 Rank 5]  using GPU 5 as device used by this process is currently unknown. This can potentially cause a hang if this rank to GPU mapping is incorrect. You can pecify device_id in init_process_group() to force use of a particular device.
+| distributed init (rank 3): env://, gpu 3
+| distributed init (rank 6): env://, gpu 6
+| distributed init (rank 7): env://, gpu 7| distributed init (rank 4): env://, gpu 4
+
+[rank3]:[W1130 12:39:52.999269589 ProcessGroupNCCL.cpp:4715] [PG ID 0 PG GUID 0 Rank 3]  using GPU 3 as device used by this process is currently unknown. This can potentially cause a hang if this rank to GPU mapping is incorrect. You can pecify device_id in init_process_group() to force use of a particular device.
+[rank1]:[W1130 12:39:52.999350845 ProcessGroupNCCL.cpp:4715] [PG ID 0 PG GUID 0 Rank 1]  using GPU 1 as device used by this process is currently unknown. This can potentially cause a hang if this rank to GPU mapping is incorrect. You can pecify device_id in init_process_group() to force use of a particular device.
+[rank6]:[W1130 12:39:52.999951508 ProcessGroupNCCL.cpp:4715] [PG ID 0 PG GUID 0 Rank 6]  using GPU 6 as device used by this process is currently unknown. This can potentially cause a hang if this rank to GPU mapping is incorrect. You can pecify device_id in init_process_group() to force use of a particular device.
+[rank7]:[W1130 12:39:52.000251924 ProcessGroupNCCL.cpp:4715] [PG ID 0 PG GUID 0 Rank 7]  using GPU 7 as device used by this process is currently unknown. This can potentially cause a hang if this rank to GPU mapping is incorrect. You can pecify device_id in init_process_group() to force use of a particular device.
+[rank4]:[W1130 12:39:52.000418658 ProcessGroupNCCL.cpp:4715] [PG ID 0 PG GUID 0 Rank 4]  using GPU 4 as device used by this process is currently unknown. This can potentially cause a hang if this rank to GPU mapping is incorrect. You can pecify device_id in init_process_group() to force use of a particular device.
+[12:39:56.197789] Arguments:
+Namespace(img_size=256,
+class_num=1000,
+attn_dropout=0.0,
+proj_dropout=0.0,
+t_eps=0.05,
+label_drop_prob=0.1,
+epochs=200,
+warmup_epochs=5,
+batch_size=128,
+lr=None,
+blr=5e-05,
+min_lr=0.0,
+lr_schedule='constant',
+weight_decay=0.0,
+ema_decay1=0.9999,
+ema_decay2=0.9996,
+seed=0,
+start_epoch=0,
+num_workers=12,
+pin_mem=True,
+data_path='/mnt/shared-storage-user/datafactory-share/gushishen/imagenet',
+output_dir='/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/jit_cond_ablation/jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer/checkpoints/stage1-raev2-dinov3l-k7-stage2-JiT-B-16-pred-e80-layers-4-5-6-7/eval_checkpoint-80_jitcfg2.0_raev2_euler100_pixelheun50_image50000',
+resume='',
+save_last_freq=5,
+save_interval=80,
+log_freq=100,
+device='cuda',
+world_size=8,
+local_rank=-1,
+dist_on_itp=False,
+dist_url='env://',
+dino_stat_path='/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/jit_cond_ablation/jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer/../jit_cond_dino_two_stage_1122_raev2/stat/dinov3l_k7_imagenet1k_stats.pt',
+dino_encoder_weights_path='/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/Pixel_DIffusion/pretrain_models/dinov3_vitl16_pretrain_lvd1689m-8aa4cbdd.pth',
+dino_encoder_repo='/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/Pixel_DIffusion/Ours_BaseT_rmsnorm2_Residual_1016/SSL_code/dinov3',
+raev2_checkpoint='/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/RAEv2/stage2/imagenet/dinov3l-k7/checkpoint.pt',
+raev2_config='/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/Pixel_DIffusion/RAEv2/configs/stage2/sampling/imagenet-dinov3l-k7.yaml',
+model='JiT-B/16',
+grounding_layers=[4,
+5,
+6,
+7],
+condition_mode_pixel='pred',
+noise_beta_dino_pixel=0.25,
+t_dino_pixel_left=0.75,
+t_dino_pixel_right=1.0,
+t_dino_pixel=None,
+t_mean_pixel=-0.8,
+t_std_pixel=0.8,
+noise_scale_pixel=1.0,
+steps_pixel=50,
+sampling_method_pixel='heun',
+cfg_pixel=2.0,
+interval_min_pixel=0.1,
+interval_max_pixel=1.0,
+dist_timeout=60,
+num_images=50000,
+gen_bsz=256,
+eval_freq=20,
+online_eval=False,
+evaluate_gen=True,
+checkpoint='/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/jit_cond_ablation/jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer/checkpoints/stage1-raev2-dinov3l-k7-stage2-JiT-B-16-pred-e80-layers-4-5-6-7/checkpoint-80.pth',
+init_pixel='',
+init_pixel_weights='model',
+training_stage='pixel',
+latent_spec={'encoder': 'dinov3l-k7',
+'stats_sha256': '40e57d9d38a267dc258043c081094d276382c29ebccc1bd8c38f4dd11e81ba77',
+'normalization': 'raev2_multilayer_mean_plus_global_zscore_eps1e-5'},
+rank=0,
+gpu=0,
+distributed=True,
+dist_backend='nccl')
+[12:40:14.962748] Resumed Pixel JiT checkpoint at epoch 80
+[12:40:15.079807] Loaded Pixel checkpoint: /mnt/shared-storage-user/datafactory-share/gushishen/agent-z/jit_cond_ablation/jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer/checkpoints/stage1-raev2-dinov3l-k7-stage2-JiT-B-16-pred-e80-layers-4-5-6-7/checkpoint-80.pth
+[12:40:15.148460] Save to: /mnt/shared-storage-user/datafactory-share/gushishen/agent-z/jit_cond_ablation/jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer/checkpoints/stage1-raev2-dinov3l-k7-stage2-JiT-B-16-pred-e80-layers-4-5-6-7/eval_checkpoint-80_jitcfg2.0_raev2_euler100_pixelheun50_image50000/epoch80-dinoraev2-steps100-cfg1.0-interval0.0-1.0_pixelheun-steps50-cfg2.0-interval0.1-1.0-image50000-res256
+[12:40:15.149439] Generation step 0/25
+[12:40:49.917953] Loaded stage2.models.DDT.DiTwDDTHeadIG from /mnt/shared-storage-user/datafactory-share/gushishen/agent-z/RAEv2/stage2/imagenet/dinov3l-k7/checkpoint.pt
+[12:40:51.025321] RAEv2 sampler ready: steps=100, CFG=1.0, IG=1.78, latent_size=(1024, 16, 16)
+[12:42:22.266584] Generation step 1/25
+[12:43:43.054255] Generation step 2/25
+[12:45:03.431796] Generation step 3/25
+[12:46:24.150152] Generation step 4/25
+[12:47:45.329723] Generation step 5/25
+[12:49:06.576273] Generation step 6/25
+[12:50:27.471466] Generation step 7/25
+[12:51:48.324341] Generation step 8/25
+[12:53:09.274051] Generation step 9/25
+[12:54:29.999163] Generation step 10/25
+[12:55:50.660033] Generation step 11/25
+[12:57:11.333471] Generation step 12/25
+[12:58:31.938181] Generation step 13/25
+[12:59:52.753470] Generation step 14/25
+[13:01:13.543415] Generation step 15/25
+[13:02:34.888388] Generation step 16/25
+[13:03:55.932732] Generation step 17/25
+[13:05:16.798018] Generation step 18/25
+[13:06:37.320839] Generation step 19/25
+[13:07:57.975068] Generation step 20/25
+[13:09:18.700701] Generation step 21/25
+[13:10:39.385490] Generation step 22/25
+[13:12:00.265849] Generation step 23/25
+[13:13:21.345117] Generation step 24/25
+[13:15:25.974401] FID: 2.3116, Inception Score: 237.0982
+[rank0]:[W1130 13:15:38.052137047 ProcessGroupNCCL.cpp:1476] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())

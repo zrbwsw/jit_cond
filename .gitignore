@@ -14,6 +14,9 @@ venv/
 *.safetensors
 *.npy
 *.npz
+*.png
+*.jpg
+*.jpeg
 *.pkl
 *.pickle
 outputs/
@@ -22,14 +25,11 @@ wandb/
 pretrain_models/
 fid_stats/
 **/checkpoints/.cache/
-**/checkpoints/**/eval_*/
 **/checkpoints/**/epoch*/
 **/checkpoints/**/heun-steps*/
 
-# TensorBoard and sampling logs; train*.log files remain trackable
+# TensorBoard; training and sampling logs remain trackable
 events.out.tfevents.*
-**/sampling.log
-**/eval_*.log
 
 # Local credentials and editor configuration
 .env

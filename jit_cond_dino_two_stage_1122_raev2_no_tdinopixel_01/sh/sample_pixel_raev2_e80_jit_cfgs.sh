@@ -17,6 +17,7 @@ GEN_BSZ="${GEN_BSZ:-256}"
 STEPS_PIXEL="${STEPS_PIXEL:-50}"
 SEED="${SEED:-0}"
 read -r -a cfgs <<< "${CFGS:-2.1 2.3}"
+read -r -a cfg_branches <<< "${CFG_BRANCHES_PIXEL:-v_1_1 v_0_0}"
 if [[ $# -gt 1 || ( $# -eq 1 && "${1:-}" != --dry-run ) ]]; then
     echo '用法：CHECKPOINT=/abs/checkpoint-80.pth CFGS="2.1 2.3" bash sh/sample_pixel_raev2_e80_jit_cfgs.sh [--dry-run]' >&2
     exit 2
@@ -32,11 +33,15 @@ if [[ "${1:-}" != --dry-run ]]; then
         echo "DINOv3 hubconf.py not found: $DINO_ENCODER_REPO" >&2
         exit 1
     fi
+    if [[ -n "${LATENT_CACHE_DIR:-}" && ! -f "$LATENT_CACHE_DIR/manifest.json" ]]; then
+        echo "Latent cache manifest not found: $LATENT_CACHE_DIR/manifest.json" >&2
+        exit 1
+    fi
 fi
 
 export PYTHONPATH="$PROJECT_ROOT:$RAEV2_ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
 for cfg in "${cfgs[@]}"; do
-    eval_dir="$(dirname "$CHECKPOINT")/eval_${CHECKPOINT_TAG}_jitcfg${cfg}_${RAEV2_DIR_TAG:-raev2}_heun100_pixelheun${STEPS_PIXEL}_image${NUM_IMAGES}"
+    eval_dir="$(dirname "$CHECKPOINT")/eval_${CHECKPOINT_TAG}_jitcfg${cfg}_${RAEV2_DIR_TAG:-raev2}_euler100_pixelheun${STEPS_PIXEL}_image${NUM_IMAGES}"
     args=(
         --checkpoint "$CHECKPOINT"
         --condition_mode_pixel "${CONDITION_MODE:-clean}" --noise_beta_dino_pixel "${NOISE_BETA_DINO_PIXEL:-0.25}"
@@ -46,9 +51,31 @@ for cfg in "${cfgs[@]}"; do
         --raev2_checkpoint "$RAEV2_CHECKPOINT" --raev2_config "$RAEV2_CONFIG"
         --data_path "$IMAGENET_ROOT" --output_dir "$eval_dir" --seed "$SEED"
         --steps_pixel "$STEPS_PIXEL" --sampling_method_pixel heun
-        --cfg_pixel "$cfg" --interval_min_pixel 0.1 --interval_max_pixel 1.0
+        --cfg_pixel "$cfg" --cfg_branches_pixel "${cfg_branches[@]}"
+        --interval_min_pixel 0.1 --interval_max_pixel 1.0
         --gen_bsz "$GEN_BSZ" --num_images "$NUM_IMAGES"
     )
+    if [[ -n "${T_DINO_PIXEL:-}" ]]; then
+        args+=(--t_dino_pixel "$T_DINO_PIXEL")
+    fi
+    if [[ -n "${T_DINO_PIXEL_LEFT:-}" ]]; then
+        args+=(--t_dino_pixel_left "$T_DINO_PIXEL_LEFT")
+    fi
+    if [[ -n "${T_DINO_PIXEL_RIGHT:-}" ]]; then
+        args+=(--t_dino_pixel_right "$T_DINO_PIXEL_RIGHT")
+    fi
+    if [[ -n "${LATENT_CACHE_DIR:-}" ]]; then
+        args+=(--latent_cache_dir "$LATENT_CACHE_DIR")
+    fi
+    if [[ -n "${SAMPLE_T_DINO_PIXEL:-}" ]]; then
+        args+=(--sample_t_dino_pixel "$SAMPLE_T_DINO_PIXEL")
+    fi
+    if [[ -n "${SAMPLE_T_DINO_PIXEL_LEFT:-}" ]]; then
+        args+=(--sample_t_dino_pixel_left "$SAMPLE_T_DINO_PIXEL_LEFT")
+    fi
+    if [[ -n "${SAMPLE_T_DINO_PIXEL_RIGHT:-}" ]]; then
+        args+=(--sample_t_dino_pixel_right "$SAMPLE_T_DINO_PIXEL_RIGHT")
+    fi
     printf -v args_string '%q ' "${args[@]}"
     printf -v eval_dir_q '%q' "$eval_dir"
     printf -v project_root_q '%q' "$PROJECT_ROOT"

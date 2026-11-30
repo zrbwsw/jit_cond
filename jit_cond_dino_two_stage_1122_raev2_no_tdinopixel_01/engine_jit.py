@@ -9,6 +9,7 @@ import cv2
 import util.misc as misc
 import torch_fidelity
 from checkpoint_io import use_ema
+from latent_cache import LatentCacheReader
 from resource_paths import fid_stats_path
 
 
@@ -53,6 +54,7 @@ def _evaluate_ema(model_without_ddp, args, epoch, batch_size, log_writer):
     world_size = misc.get_world_size()
     local_rank = misc.get_rank()
     num_steps = math.ceil(args.num_images / (batch_size * world_size))
+    latent_reader = LatentCacheReader(args) if args.latent_cache_dir else None
 
     # Construct the folder name for saving generated images.
     save_folder = os.path.join(
@@ -86,8 +88,10 @@ def _evaluate_ema(model_without_ddp, args, epoch, batch_size, log_writer):
         labels_gen = class_label_gen_world[np.minimum(gen_indices, args.num_images - 1)]
         labels_gen = torch.as_tensor(labels_gen, dtype=torch.long, device=device)
 
+        latent = (latent_reader.load(gen_indices, labels_gen, device)
+                  if latent_reader is not None else None)
         with torch.amp.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == 'cuda'):
-            sampled_images = model_without_ddp.generate(labels_gen)
+            sampled_images = model_without_ddp.generate(labels_gen, latent=latent)
 
         if misc.is_dist_avail_and_initialized():
             torch.distributed.barrier()

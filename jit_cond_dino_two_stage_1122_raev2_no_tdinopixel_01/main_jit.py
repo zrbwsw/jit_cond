@@ -7,7 +7,7 @@ import time
 import torch
 
 from checkpoint_io import initialize_ema, latent_spec, load_branch, read_checkpoint, resume_model
-from denoiser import Denoiser
+from denoiser import CFG_BRANCHES_PIXEL, Denoiser
 from engine_jit import evaluate
 from util.train_epoch import train_one_epoch
 from util.training import (
@@ -46,8 +46,25 @@ def get_args_parser():
     parser.add_argument('--steps_pixel', '--num_sampling_steps', default=50, type=int)
     parser.add_argument('--sampling_method_pixel', '--sampling_method', default='heun', choices=['euler', 'heun'])
     parser.add_argument('--cfg_pixel', '--cfg', default=2.9, type=float)
+    parser.add_argument('--cfg_branches_pixel', nargs=2, default=['v_1_1', 'v_0_0'],
+                        choices=CFG_BRANCHES_PIXEL, metavar='BRANCH',
+                        help='CFG positive and reference velocities; bits select class label and grounding')
     parser.add_argument('--interval_min_pixel', '--interval_min', default=0.1, type=float)
     parser.add_argument('--interval_max_pixel', '--interval_max', default=1.0, type=float)
+
+    # 可选：先缓存 RAEv2 latents，再复用于 Pixel 采样
+    parser.add_argument('--latent_cache_dir', default='',
+                        help='Directory for saving or loading per-image RAEv2 latent caches')
+    parser.add_argument('--cache_raev2_latents', action='store_true',
+                        help='Run only RAEv2 sampling and save latents; do not load a Pixel checkpoint')
+
+    # 可选：对 RAEv2 采样得到的 latent 加噪，默认保持 clean sampled latent
+    parser.add_argument('--sample_t_dino_pixel', default=None, type=float,
+                        help='Fixed clean-latent weight for sampled grounding; overrides the sampling interval')
+    parser.add_argument('--sample_t_dino_pixel_left', default=None, type=float,
+                        help='Left endpoint for sampled-grounding clean weight; enables sampling noise')
+    parser.add_argument('--sample_t_dino_pixel_right', default=None, type=float,
+                        help='Right endpoint for sampled-grounding clean weight; enables sampling noise')
 
     # 评估参数
     parser.add_argument('--dist_timeout', default=60, type=int)
@@ -75,6 +92,21 @@ def resolve_dino_pixel_time(args):
         raise ValueError('Require 0 <= t_dino_pixel_left < t_dino_pixel_right <= 1')
 
 
+def resolve_sample_dino_pixel_time(args):
+    if args.sample_t_dino_pixel is not None:
+        if not 0 <= args.sample_t_dino_pixel <= 1:
+            raise ValueError('sample_t_dino_pixel must be in [0, 1]')
+        return
+    if args.sample_t_dino_pixel_left is None and args.sample_t_dino_pixel_right is None:
+        return
+    args.sample_t_dino_pixel_left = (0.75 if args.sample_t_dino_pixel_left is None
+                                     else args.sample_t_dino_pixel_left)
+    args.sample_t_dino_pixel_right = (1.0 if args.sample_t_dino_pixel_right is None
+                                      else args.sample_t_dino_pixel_right)
+    if not 0 <= args.sample_t_dino_pixel_left < args.sample_t_dino_pixel_right <= 1:
+        raise ValueError('Require 0 <= sample_t_dino_pixel_left < sample_t_dino_pixel_right <= 1')
+
+
 def validate_args(args):
     validate_training_args(args)
 
@@ -90,6 +122,13 @@ def validate_args(args):
     if not 0 < args.noise_beta_dino_pixel <= 1:
         raise ValueError('noise_beta_dino_pixel must be in (0, 1]')
     resolve_dino_pixel_time(args)
+    resolve_sample_dino_pixel_time(args)
+    if len(args.cfg_branches_pixel) != 2 or len(set(args.cfg_branches_pixel)) != 2:
+        raise ValueError('--cfg_branches_pixel requires two distinct branches')
+    if args.cache_raev2_latents and args.evaluate_gen:
+        raise ValueError('--cache_raev2_latents is a standalone Stage 1 mode; do not use --evaluate_gen')
+    if args.cache_raev2_latents and not args.latent_cache_dir:
+        raise ValueError('--cache_raev2_latents requires --latent_cache_dir')
 
     if args.checkpoint and not args.evaluate_gen:
         raise ValueError('--checkpoint is for sampling; use --resume to continue training')
@@ -99,8 +138,8 @@ def validate_args(args):
         raise ValueError('Resume uses weights from checkpoint; cannot also set --init_pixel')
     elif args.evaluate_gen and not checkpoint_path:
         raise ValueError('--evaluate_gen requires --checkpoint or --resume')
-    if ((args.online_eval or args.evaluate_gen or args.condition_mode_pixel == 'pred')
-            and (not args.raev2_checkpoint or not args.raev2_config)):
+    if ((args.online_eval or args.evaluate_gen or args.condition_mode_pixel == 'pred'
+         or args.cache_raev2_latents) and (not args.raev2_checkpoint or not args.raev2_config)):
         raise ValueError('RAEv2 sampling requires --raev2_checkpoint and --raev2_config')
 
     return checkpoint_path
@@ -110,7 +149,9 @@ def main(args):
     checkpoint_path = validate_args(args)
 
     # 设置输出目录
-    if not args.output_dir:
+    if args.cache_raev2_latents:
+        args.output_dir = args.latent_cache_dir
+    elif not args.output_dir:
         if checkpoint_path:
             folder = checkpoint_path.parent
             if args.evaluate_gen:
@@ -125,6 +166,11 @@ def main(args):
 
     args.latent_spec = latent_spec(args)
     device, seed = initialize_run(args)
+
+    if args.cache_raev2_latents:
+        from latent_cache import cache_raev2_latents
+        cache_raev2_latents(args, device, batch_size=args.gen_bsz)
+        return
 
     # 创建模型（DINOv3-L k=7 encoder 在 Denoiser.__init__ 中加载）
     model = Denoiser(args)
