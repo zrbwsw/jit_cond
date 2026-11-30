@@ -35,10 +35,10 @@ PIXEL_CHECKPOINT=/path/to/checkpoint-160.pth bash sh/sample_pixel.sh
 PIXEL_CHECKPOINT=/path/to/checkpoint-160.pth bash sh/sample_pixel_keep_grounding.sh
 
 # 可选：训练时使用加噪 grounding；GPU2 脚本会自动使用独立的 noised 输出目录
-CONDITION_MODE=noised NOISE_BETA_DINO_PIXEL=0.25 bash sh/train_pixel_gpu2.sh
+CONDITION_MODE=noised NOISE_BETA_DINO_PIXEL=0.25 bash sh/stage1_dinov3l_k7_raev2_stage2_pixeldith_e80.sh
 
 # 可选：加噪后先经过冻结的 RAEv2 DDT-XL 单步 clean prediction
-CONDITION_MODE=pred NOISE_BETA_DINO_PIXEL=0.25 bash sh/train_pixel_gpu2.sh
+CONDITION_MODE=pred NOISE_BETA_DINO_PIXEL=0.25 bash sh/stage1_dinov3l_k7_raev2_stage2_pixeldith_e80.sh
 
 # noised/pred checkpoint 采样时也必须指定相同模式
 PIXEL_CHECKPOINT=/path/to/checkpoint-160.pth bash sh/sample_pixel.sh --condition_mode_pixel noised
@@ -54,6 +54,6 @@ PIXEL_CHECKPOINT=/path/to/checkpoint-160.pth bash sh/sample_pixel.sh --condition
 | RAEv2 源码根目录、DDT checkpoint、采样 YAML | `RAEV2_ROOT`、`RAEV2_CHECKPOINT`、`RAEV2_CONFIG` |
 | JiT ImageNet-256 FID 统计目录 | `FID_STATS_ROOT` |
 
-Pixel checkpoint 包含主干、grounding Linear、REPA projection、可训练参数 EMA、optimizer、已完成的 epoch 数及统计文件的 SHA-256；任何模式都不包含 DINO time embedder。续训和独立采样都会校验统计指纹及 condition 模式。旧 noised/pred checkpoint 中的时间嵌入权重仅在采样加载时丢弃；带 optimizer 的训练恢复会被明确拒绝，以避免参数组不匹配。默认输出目录为 `checkpoints/raev2-dinov3l-k7-pixeldit2-h16-e160/`，noised/pred 分别写入带对应模式后缀的独立目录。
+Pixel checkpoint 包含主干、grounding Linear、REPA projection、可训练参数 EMA、optimizer、已完成的 epoch 数及统计文件的 SHA-256；任何模式都不包含 DINO time embedder。续训和独立采样都会校验统计指纹及 condition 模式。旧 noised/pred checkpoint 中的时间嵌入权重仅在采样加载时丢弃；带 optimizer 的训练恢复会被明确拒绝，以避免参数组不匹配。已完成实验输出目录为 `checkpoints/stage1-dinov3l-k7-raev2-stage2-pixeldith-e80/`，对应训练脚本默认 80 epoch；通用 `train_pixel.sh` 仍可通过参数设置其他 epoch 和输出目录。
 
 训练与评估入口为 [main_jit.py](main_jit.py)，grounding、loss 和 Heun 位于 [denoiser.py](denoiser.py)，主干和 REPA 分别在 [pixeldit2_c2i.py](pixeldit2_c2i.py) 和 [repa.py](repa.py)。在现有 PyTorch 环境运行 `python -m pytest -q tests` 可用合成张量验证接口、梯度、EMA、checkpoint 和采样分支。

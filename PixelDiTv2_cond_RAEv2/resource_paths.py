@@ -5,7 +5,6 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent
 REPO = PROJECT_ROOT.parent
 WORK = REPO.parent
-STATS_NAME = "dinov3l_k7_imagenet1k_stats.pt"
 
 
 def first_available(paths):
@@ -29,14 +28,14 @@ RAEV2_ROOT = asset("RAEV2_ROOT", PIXEL_ROOT / "RAEv2", WORK / "RAEv2")
 
 
 def asset_defaults():
-    pretrain = [Path("/data0/pretrain_models"), REPO / "pretrain_models", PIXEL_ROOT / "pretrain_models"]
+    pretrain = [WORK / "pretrain_models", Path("/data0/pretrain_models")]
     rae_weights = [RAEV2_ROOT / "pretrained_models", WORK / "RAEv2"]
     stats = shared_file("DINO_STAT_PATH", "RAEV2_MODELS_ROOT", rae_weights,
                         "stage1/imagenet/dinov3l-k7/stats.pt")
     return dict(
         data_path=str(asset("IMAGENET_ROOT", Path("/data0/datasets/imagenet"), WORK.parent / "imagenet")),
         dino_stat_path=str(asset("DINO_STAT_PATH", stats,
-                                 REPO / "jit_cond_dino_two_stage_1122_raev2/stat" / STATS_NAME)),
+                                 WORK / "RAEv2/stage1/imagenet/dinov3l-k7/stats.pt")),
         dino_encoder_weights_path=str(shared_file("DINO_ENCODER_WEIGHTS_PATH", "PRETRAIN_MODELS_ROOT",
                                       pretrain, "dinov3_vitl16_pretrain_lvd1689m-8aa4cbdd.pth")),
         dino_encoder_repo=str(asset("DINOV3_REPO", PIXEL_ROOT / "Ours_BaseT_rmsnorm2_Residual_1016/SSL_code/dinov3",
@@ -47,6 +46,6 @@ def asset_defaults():
         raev2_config=str(asset("RAEV2_CONFIG", RAEV2_ROOT / "configs/stage2/sampling/imagenet-dinov3l-k7.yaml")),
         raev2_checkpoint=str(shared_file("RAEV2_CHECKPOINT", "RAEV2_MODELS_ROOT", rae_weights,
                                          "stage2/imagenet/dinov3l-k7/checkpoint.pt")),
-        fid_stats=str(shared_file("FID_STATS_PATH", "FID_STATS_ROOT", [REPO / "fid_stats", PIXEL_ROOT / "fid_stats"],
+        fid_stats=str(shared_file("FID_STATS_PATH", "FID_STATS_ROOT", [WORK / "fid_stats"],
                                   "jit_in256_stats.npz")),
     )

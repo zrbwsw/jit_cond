@@ -12,27 +12,14 @@ from checkpoint_io import use_ema
 from resource_paths import fid_stats_path
 
 
-def _cache_local_inception_weights(fid_statistics_file):
-    """优先把共享 fid_stats 中的 Inception 权重接入 torch hub 缓存。"""
-    fid_stats = os.path.abspath(fid_statistics_file)
-    source = os.path.join(os.path.dirname(fid_stats), "weights-inception-2015-12-05-6726825d.pth")
+def _inception_metrics_options(fid_statistics_file):
+    source = os.path.join(
+        os.path.dirname(os.path.abspath(fid_statistics_file)),
+        "weights-inception-2015-12-05-6726825d.pth",
+    )
     if not os.path.isfile(source):
-        return
-
-    # torch-fidelity 内部通过 torch.hub.load_state_dict_from_url 加载固定文件名；
-    # 本机已经有共享权重时建立软链接，避免评估阶段访问外网。
-    cache_dir = os.path.join(torch.hub.get_dir(), "checkpoints")
-    os.makedirs(cache_dir, exist_ok=True)
-    target = os.path.join(cache_dir, os.path.basename(source))
-    if os.path.isfile(target):
-        return
-    try:
-        os.symlink(source, target)
-    except FileExistsError:
-        pass
-    except OSError:
-        # 某些远端文件系统不允许软链接，退化为一次本地复制。
-        shutil.copy2(source, target)
+        return {}
+    return {"feature_extractor_weights_path": source}
 
 
 def evaluate(model_without_ddp, args, epoch, batch_size=64, log_writer=None):
@@ -112,7 +99,7 @@ def _evaluate_ema(model_without_ddp, args, epoch, batch_size, log_writer):
     if log_writer is not None:
         # 统计文件从共享 fid_stats 目录解析，不依赖启动时的当前目录。
         fid_statistics_file = str(fid_stats_path(args.img_size))
-        _cache_local_inception_weights(fid_statistics_file)
+        metrics_options = _inception_metrics_options(fid_statistics_file)
         metrics_dict = torch_fidelity.calculate_metrics(
             input1=save_folder,
             input2=None,
@@ -123,6 +110,7 @@ def _evaluate_ema(model_without_ddp, args, epoch, batch_size, log_writer):
             kid=False,
             prc=False,
             verbose=False,
+            **metrics_options,
         )
         fid = metrics_dict['frechet_inception_distance']
         inception_score = metrics_dict['inception_score_mean']

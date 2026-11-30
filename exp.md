@@ -102,7 +102,7 @@ Training 先按 Table 5 的方式构造 noised latent，再由冻结的 RAEv2 DD
 
 ## Table 7：uniform pred + JiT-B/16（`t_dino_pixel ~ U[0.75,1)`）
 
-该组使用 `stage1_raev2xl_stage2_jitb_0.75_1_pred_e80.sh` 对应的命名实验。Stage 1 只加载 frozen RAEv2 DDT-XL，不训练；Stage 2 为 Pixel-space JiT-B/16。训练 corruption 时间为 `U[0.75,1)`，但不向 Pixel 注入额外 DINO time embedding。
+该组使用 `stage1_dinov3l_k7_raev2_stage2_jitb_0.75_1_pred_e80.sh` 对应的命名实验。Stage 1 只加载 frozen RAEv2 DDT-XL，不训练；Stage 2 为 Pixel-space JiT-B/16。训练 corruption 时间为 `U[0.75,1)`，但不向 Pixel 注入额外 DINO time embedding。
 
 | Pixel epoch | 采样设置 | FID | IS |
 | --- | --- | ---: | ---: |
@@ -124,11 +124,11 @@ E80 更精确的日志值为：CFG 2.9 时 FID 2.9183、IS 232.5809；CFG 2.0 �
 | clean latent，改为 `v_1_1/v_1_0` | 4.13 | 219.0 |
 | clean latent，改为 `v_1_1/v_0_1` | 2.43 | 230.3 |
 
-对应精确值依次为 2.3556 / 237.9241、3.2575 / 224.8678、14.2003 / 152.7864、4.1269 / 219.0288 和 2.4293 / 230.3000。缓存生成和后续评估中的 RAEv2 sampler 实际是 **Euler 100**，不是目录旧标签曾使用的 Heun 100；Pixel 仍为 Heun 50。
+对应精确值依次为 2.3556 / 237.9241、3.2575 / 224.8678、14.2003 / 152.7864、4.1269 / 219.0288 和 2.4293 / 230.3000。RAEv2 sampler 与目录命名均为 **Euler 100**；Pixel 仍为 Heun 50。
 
 ## Table 8：fixed pred + JiT-B/16（`t_dino_pixel=0.75`）
 
-该组使用 `stage1_raev2xl_stage2_jitb_0.75_pred_e80.sh` 对应的命名实验。训练时固定 `t_dino_pixel=0.75`，即每个 latent 都按 75% clean + 25% noise 插值；该时间只用于 corruption 和 DDT 调用，不进入 Pixel condition。
+该组使用 `stage1_dinov3l_k7_raev2_stage2_jitb_0.75_pred_e80.sh` 对应的命名实验。训练时固定 `t_dino_pixel=0.75`，即每个 latent 都按 75% clean + 25% noise 插值；该时间只用于 corruption 和 DDT 调用，不进入 Pixel condition。
 
 | Pixel epoch | 采样设置 | FID | IS |
 | --- | --- | ---: | ---: |
@@ -208,7 +208,7 @@ Table 12 使用离线 25-step Heun-reconstructed DINO patch tokens 作为 cached
 - `noised` 是直接注入加噪 latent；`pred` 是注入冻结语义模型的一步预测；两者 Inference 都使用完整语义采样结果。
 - `_no_tdinopixel` 表示不注入额外的 DINO 时间 embedding，并不表示取消 noised/pred 所需的 corruption time。
 - `U[0.5,1)` pred、select-layer 和 clean-cache `v_1_1/v_0_1` 的 CFG 2.0 均已有独立有效采样。
-- RAEv2 当前采样实现为 Euler 100；历史目录中的 `heun100` 仅是旧命名，不应解释为 Heun。新缓存和评估目录统一使用 `euler100`。
+- RAEv2 当前采样实现为 Euler 100；缓存和评估目录统一使用 `euler100`。
 - `.tex` 在 Table 1–12 之后还保留 B/L comparison 和 related work 两张参考附表；它们不计入本文整理的实验表，也未在本次更新中删除。
 
 当前代码结构：

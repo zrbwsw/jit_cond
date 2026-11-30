@@ -99,7 +99,7 @@ JiT-B/16 ablation：
 - 从 `_01` 派生，默认 JiT-B/16、pred、`U[0.75,1)`、80 epoch；
 - 默认 `GROUNDING_LAYERS="4 5 6 7"`，只在第 5–8 个 block 对 image patch 注入 `t+y+W_g(g_i)`；
 - 其他 block、类别前缀 token 和 Final Layer 使用全局 `t+y`，但选中层的残差特征会继续传播；
-- `model_jit.py` 实现选层，`sh/train_select_layer.sh` 为训练入口，checkpoint 会记录并校验层号。
+- `model_jit.py` 实现选层，`sh/stage1_dinov3l_k7_raev2_stage2_jitb_0.75_1_pred_4567_e80.sh` 为已完成实验的训练入口，checkpoint 会记录并校验层号。
 
 ### `PixelDiTv2_cond_RAEv2`
 
@@ -133,12 +133,10 @@ PixelDiT2-H/16 scale 实验：
 # noised，默认 U[0.75,1)
 CONDITION_MODE=noised EPOCHS=80 bash sh/train_pixel_raev2.sh
 
-# pred，uniform / fixed 的命名脚本
-bash sh/stage1_raev2xl_stage2_jitb_0.75_1_pred_e80.sh
-bash sh/stage1_raev2xl_stage2_jitb_0.75_pred_e80.sh
-
-# JiT-L/16 + pred + 80 epoch，默认 GPU1
-bash sh/train_pixel_raev2_l_pred_e80_gpu1.sh
+# pred，uniform / fixed / 扩大噪声区间的已完成实验
+bash sh/stage1_dinov3l_k7_raev2_stage2_jitb_0.75_1_pred_e80.sh
+bash sh/stage1_dinov3l_k7_raev2_stage2_jitb_0.75_pred_e80.sh
+bash sh/stage1_dinov3l_k7_raev2_stage2_jitb_0.5_1_pred_e80.sh
 
 # 固定 t_dino_pixel=0.5
 T_DINO_PIXEL=0.5 CONDITION_MODE=pred EPOCHS=80 bash sh/train_pixel_raev2.sh
@@ -147,8 +145,8 @@ T_DINO_PIXEL=0.5 CONDITION_MODE=pred EPOCHS=80 bash sh/train_pixel_raev2.sh
 ### PixelDiT2-H/16
 
 ```bash
-# 默认 GPU2、160 epoch、定期评估
-bash sh/train_pixel_gpu2.sh
+# 已完成实验：默认 GPU2、80 epoch、定期评估
+bash sh/stage1_dinov3l_k7_raev2_stage2_pixeldith_e80.sh
 
 # E60 keep-grounding 对照采样，默认 GPU1
 bash sh/sample_e60_keep_grounding_gpu1.sh

@@ -22,9 +22,9 @@
 
 ## 本机资源
 
-- DINOv3-L 权重：`Pixel_DIffusion/pretrain_models/dinov3_vitl16_pretrain_lvd1689m-8aa4cbdd.pth`（已存在，无需下载）。
+- DINOv3-L 权重：`pretrain_models/dinov3_vitl16_pretrain_lvd1689m-8aa4cbdd.pth`（已存在，无需下载）。
 - DINOv3 源码：`Pixel_DIffusion/Ours_BaseT_rmsnorm2_Residual_1016/SSL_code/dinov3`。
-- Latent stats：默认复用 `../jit_cond_dino_two_stage_1122_raev2/stat/dinov3l_k7_imagenet1k_stats.pt`，软链接到 `RAEv2/stage1/imagenet/dinov3l-k7/stats.pt`。
+- Latent stats：直接使用 `RAEv2/stage1/imagenet/dinov3l-k7/stats.pt`，不再经过符号链接。
 - RAEv2 生成模型：`RAEv2/stage2/imagenet/dinov3l-k7/checkpoint.pt`，使用其中的 `ema` 分支。
 - RAEv2 源码和采样配置：`Pixel_DIffusion/RAEv2`。
 
@@ -37,14 +37,14 @@ GPU_HOST=agent-gpu-l2-1 bash sh/train_pixel_raev2.sh
 
 默认输出：
 
-`checkpoints/stage1-raev2-dinov3l-k7-stage2-pixeljit-b-e160`
+`checkpoints/stage1-dinov3l-k7-raev2-stage2-jitb-e160`
 
 默认每卡 batch 128、global batch 1024、`blr=5e-5`、160 epoch。每 5 epoch 更新 `checkpoint-last.pth`，每 80 epoch 保存编号 checkpoint，每 20 epoch 在线生成 50K 图片计算 FID/IS。
 
 续训：
 
 ```bash
-RESUME=$PWD/checkpoints/stage1-raev2-dinov3l-k7-stage2-pixeljit-b-e160/checkpoint-last.pth \
+RESUME=$PWD/checkpoints/stage1-dinov3l-k7-raev2-stage2-jitb-e160/checkpoint-last.pth \
   GPU_HOST=agent-gpu-l2-1 bash sh/train_pixel_raev2.sh
 ```
 

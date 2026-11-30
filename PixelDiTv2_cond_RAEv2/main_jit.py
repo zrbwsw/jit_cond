@@ -121,7 +121,7 @@ def main(args):
                 out = out / f'eval-{checkpoint.stem}{suffix}'
         else:
             condition_suffix = '' if args.condition_mode_pixel == 'clean' else f'-{args.condition_mode_pixel}'
-            out = PROJECT_ROOT / 'checkpoints' / f'raev2-dinov3l-k7-pixeldit2-h16{condition_suffix}-e{args.epochs}'
+            out = PROJECT_ROOT / 'checkpoints' / f'stage1-dinov3l-k7-raev2-stage2-pixeldith{condition_suffix}-e{args.epochs}'
         args.output_dir = str(out)
     args.latent_spec = latent_spec(args)
     device = initialize_run(args)

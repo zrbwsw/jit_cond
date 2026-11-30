@@ -8,12 +8,12 @@
 
 ```bash
 # 先查看实际命令，再启动中间四层实验
-bash sh/train_select_layer.sh --dry-run
-bash sh/train_select_layer.sh
+bash sh/stage1_dinov3l_k7_raev2_stage2_jitb_0.75_1_pred_4567_e80.sh --dry-run
+bash sh/stage1_dinov3l_k7_raev2_stage2_jitb_0.75_1_pred_4567_e80.sh
 
 # 等数量早层 / 晚层对照
-GROUNDING_LAYERS="0 1 2 3" bash sh/train_select_layer.sh
-GROUNDING_LAYERS="8 9 10 11" bash sh/train_select_layer.sh
+GROUNDING_LAYERS="0 1 2 3" bash sh/stage1_dinov3l_k7_raev2_stage2_jitb_0.75_1_pred_4567_e80.sh
+GROUNDING_LAYERS="8 9 10 11" bash sh/stage1_dinov3l_k7_raev2_stage2_jitb_0.75_1_pred_4567_e80.sh
 ```
 
 全层无 Final 对照可设 `GROUNDING_LAYERS="0 1 2 3 4 5 6 7 8 9 10 11"`。全层含 Final 基线使用相邻的原 `_01`。改变模型或加噪方案时可直接使用 `sh/train_pixel_raev2.sh`。默认输出在本目录的 `checkpoints/`，名称包含模型、训练模式、epoch 和选层索引。

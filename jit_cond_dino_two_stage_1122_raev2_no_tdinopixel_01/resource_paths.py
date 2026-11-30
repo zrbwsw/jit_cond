@@ -39,7 +39,7 @@ def imagenet_root(value: str | os.PathLike[str] | None = None) -> Path:
 
 
 def pretrain_models_root(value: str | os.PathLike[str] | None = None) -> Path:
-    default = REPOSITORY_ROOT / "pretrain_models"
+    default = REPOSITORY_ROOT.parent / "pretrain_models"
     if not default.is_dir():
         default = Path("/data0/pretrain_models")
     return _resolve(value) if value is not None else _env_path("PRETRAIN_MODELS_ROOT", default)
@@ -73,9 +73,9 @@ def dinov3_weights_path(value: str | os.PathLike[str] | None = None) -> Path:
 
 
 def fid_stats_root(value: str | os.PathLike[str] | None = None) -> Path:
-    default = REPOSITORY_ROOT / "fid_stats"
+    default = REPOSITORY_ROOT.parent / "fid_stats"
     if not default.is_dir():
-        default = REPOSITORY_ROOT.parent / "Pixel_Diffusion/fid_stats"
+        default = REPOSITORY_ROOT.parent / "fid_stats"
     return _resolve(value) if value is not None else _env_path("FID_STATS_ROOT", default)
 
 
