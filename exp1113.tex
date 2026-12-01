@@ -341,6 +341,50 @@
     \centering
     \small
     \setlength{\tabcolsep}{3pt}
+    \caption{Stage 1: frozen RAE DDT-XL; Stage 2: Pixel JiT-B/16 using patch AdaLN on blocks 4, 5, 6 and 7 (zero-based) with \textbf{independent} label and grounding dropout ($p=0.1$). Training uses a single prediction with $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$.}
+    \label{tab:raev2xl_jitb_select_layer_inddrop_results}
+    \resizebox{1.0\textwidth}{!}{%
+    \begin{tabular}{c c c c c c c c c}
+        \toprule
+        Method & E\_D & E\_P & D\_euler100 & P\_heun50 & loss\_jit & loss\_dino & FID $\downarrow$ & IS $\uparrow$ \\
+        \midrule
+        \multicolumn{9}{@{}l}{\textit{c = $t_{\mathrm{pixel}} + y + W_g z_{\mathrm{cond}}$ (single-step prediction; grounding blocks 4, 5, 6, 7; independent dropout)}} \\
+        \multirow{4}{*}{\textbf{stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-pred-4567-inddrop}}
+        & 80 & 20 & 1.0/1.78 & 2.0;[0.1,1] & 0.0416 & -- & 16.49 & 143.1 \\
+        & & 40 & & 2.0;[0.1,1] & 0.0390 & -- & 3.15 & 224.2 \\
+        & & 60 & & 2.0;[0.1,1] & 0.0380 & -- & 2.38 & 235.8 \\
+        & & 80 & & 2.0;[0.1,1] & 0.0374 & -- & \textbf{2.28} & 236.5 \\
+        \bottomrule
+    \end{tabular}%
+    }
+\end{table}
+
+\begin{table}[t]
+    \centering
+    \small
+    \setlength{\tabcolsep}{3pt}
+    \caption{Stage 1: frozen RAE DDT-XL; Stage 2: Pixel JiT-B/16 using pooled-patch gates on blocks 4, 5, 6 and 7 (zero-based) with independent label and grounding dropout ($p=0.1$). Training uses a single prediction with $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$.}
+    \label{tab:raev2xl_jitb_select_layer_patch_gate_inddrop_results}
+    \resizebox{1.0\textwidth}{!}{%
+    \begin{tabular}{c c c c c c c c c}
+        \toprule
+        Method & E\_D & E\_P & D\_euler100 & P\_heun50 & loss\_jit & loss\_dino & FID $\downarrow$ & IS $\uparrow$ \\
+        \midrule
+        \multicolumn{9}{@{}l}{\textit{c = $t_{\mathrm{pixel}} + y + W_g z_{\mathrm{cond}}$ (single-step prediction; pooled-patch gates on blocks 4, 5, 6, 7; independent dropout)}} \\
+        \multirow{4}{*}{\textbf{stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-pred-4567-patch-gate-inddrop}}
+        & 80 & 20 & 1.0/1.78 & 2.0;[0.1,1] & 0.0416 & -- & 15.39 & 146.3 \\
+        & & 40 & & 2.0;[0.1,1] & 0.0389 & -- & 3.26 & 223.9 \\
+        & & 60 & & 2.0;[0.1,1] & 0.0378 & -- & 2.42 & 235.8 \\
+        & & 80 & & 2.0;[0.1,1] & 0.0372 & -- & \textbf{2.23} & 236.8 \\
+        \bottomrule
+    \end{tabular}%
+    }
+\end{table}
+
+\begin{table}[t]
+    \centering
+    \small
+    \setlength{\tabcolsep}{3pt}
     \caption{Stage 1: frozen RAE DDT-XL; Stage 2: PixelDiT2-H/16 using clean normalized DINOv3-L k=7 features and REPA. The training objective is $\mathcal{L}=\mathcal{L}_{\mathrm{fm}}+0.5\mathcal{L}_{\mathrm{cos}}$. Label dropout retains grounding, so training covers $v_{1,1}$ and $v_{0,1}$. The first five rows use Pixel CFG $v_{1,1}/v_{0,0}$ (positive/reference). Dashes at E80 indicate that online sampling was interrupted.}
     \label{tab:raev2_dinov3l_k7_pixeldit2_h_results}
     \resizebox{1.0\textwidth}{!}{%

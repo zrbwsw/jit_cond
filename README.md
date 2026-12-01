@@ -15,7 +15,7 @@
 | `jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer/` | 只在指定 JiT blocks 注入 patch AdaLN 的消融，默认 blocks 4–7。 |
 | [`jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate/`](jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate/README.md) | 每个选中 block 对当前图像 patch 做平均池化，预测逐样本的 grounding 系数。 |
 | `PixelDiTv2_cond_RAEv2/` | PixelDiT2-H/16 + RAEv2 grounding + REPA 的 scale 实验。 |
-| `exp1113.tex` | 最新实验表格，当前为 Table 1–12 和两张参考附表。 |
+| `exp1113.tex` | 最新实验表格，当前为 Table 1–14 和两张参考附表。 |
 | `exp.md` | 与 `.tex` 对应的实验结果说明、当前进度和表格阅读约定。 |
 
 各实验的训练与采样入口见对应目录内的 README。
