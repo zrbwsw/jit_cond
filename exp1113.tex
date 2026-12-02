@@ -385,6 +385,50 @@
     \centering
     \small
     \setlength{\tabcolsep}{3pt}
+    \caption{Stage 1: frozen RAE DDT-XL; Stage 2: Pixel JiT-B/16 using pooled-patch gates on blocks 4, 5, 6 and 7 (zero-based), grounding-only Pixel CFG and grounding dropout ($p=0.1$). Training uses a single prediction with $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$.}
+    \label{tab:raev2xl_jitb_patch_gate_grounding_only_results}
+    \resizebox{1.0\textwidth}{!}{%
+    \begin{tabular}{c c c c c c c c c}
+        \toprule
+        Method & E\_D & E\_P & D\_euler100 & P\_heun50 & loss\_jit & loss\_dino & FID $\downarrow$ & IS $\uparrow$ \\
+        \midrule
+        \multicolumn{9}{@{}l}{\textit{c = $t_{\mathrm{pixel}} + y + W_g z_{\mathrm{cond}}$ (single-step prediction; pooled-patch gates on blocks 4, 5, 6, 7; grounding-only CFG)}} \\
+        \multirow{4}{*}{\textbf{stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-pred-4567-patch-gate-grounding-only}}
+        & 80 & 20 & 1.0/1.78 & 2.0;[0.1,1] & 0.0417 & -- & 15.92 & 146.9 \\
+        & & 40 & & 2.0;[0.1,1] & 0.0390 & -- & 3.27 & 224.4 \\
+        & & 60 & & 2.0;[0.1,1] & 0.0381 & -- & 2.51 & 233.1 \\
+        & & 80 & & 2.0;[0.1,1] & 0.0374 & -- & \textbf{2.25} & 237.8 \\
+        \bottomrule
+    \end{tabular}%
+    }
+\end{table}
+
+\begin{table}[t]
+    \centering
+    \small
+    \setlength{\tabcolsep}{3pt}
+    \caption{Stage 1: frozen RAE DDT-XL; Stage 2: Pixel JiT-B/16 using pooled-patch gates on blocks 4, 5, 6 and 7 (zero-based) with independent label and grounding dropout ($p=0.1$). Training uses an interval-guided single-step condition prediction (RAEv2 IG $1.78$, interval $[0.1,1]$) with $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$.}
+    \label{tab:raev2xl_jitb_patch_gate_ig_pred_inddrop_results}
+    \resizebox{1.0\textwidth}{!}{%
+    \begin{tabular}{c c c c c c c c c}
+        \toprule
+        Method & E\_D & E\_P & D\_euler100 & P\_heun50 & loss\_jit & loss\_dino & FID $\downarrow$ & IS $\uparrow$ \\
+        \midrule
+        \multicolumn{9}{@{}l}{\textit{c = $t_{\mathrm{pixel}} + y + W_g z_{\mathrm{cond}}$ (IG single-step prediction; pooled-patch gates on blocks 4, 5, 6, 7; independent dropout)}} \\
+        \multirow{4}{*}{\textbf{stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-ig-pred-4567-patch-gate-inddrop}}
+        & 80 & 20 & 1.0/1.78 & 2.0;[0.1,1] & 0.0419 & -- & 15.17 & 147.7 \\
+        & & 40 & & 2.0;[0.1,1] & 0.0392 & -- & 3.18 & 226.3 \\
+        & & 60 & & 2.0;[0.1,1] & 0.0381 & -- & 2.36 & 237.5 \\
+        & & 80 & & 2.0;[0.1,1] & 0.0375 & -- & \textbf{2.19} & 238.4 \\
+        \bottomrule
+    \end{tabular}%
+    }
+\end{table}
+
+\begin{table}[t]
+    \centering
+    \small
+    \setlength{\tabcolsep}{3pt}
     \caption{Stage 1: frozen RAE DDT-XL; Stage 2: PixelDiT2-H/16 using clean normalized DINOv3-L k=7 features and REPA. The training objective is $\mathcal{L}=\mathcal{L}_{\mathrm{fm}}+0.5\mathcal{L}_{\mathrm{cos}}$. Label dropout retains grounding, so training covers $v_{1,1}$ and $v_{0,1}$. The first five rows use Pixel CFG $v_{1,1}/v_{0,0}$ (positive/reference). Dashes at E80 indicate that online sampling was interrupted.}
     \label{tab:raev2_dinov3l_k7_pixeldit2_h_results}
     \resizebox{1.0\textwidth}{!}{%

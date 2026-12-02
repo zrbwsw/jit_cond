@@ -2,7 +2,7 @@
 
 本项目研究两阶段图像生成：先由冻结的语义生成模型产生 patch-level latent tokens，再用这些 tokens 条件化 Pixel-space JiT / PixelDiT，直接生成 RGB 图像。
 
-实验以 ImageNet `256×256` 为主。仓库包含基线源码、六个实验目录和实验文档。
+实验以 ImageNet `256×256` 为主。仓库包含基线源码、四个实验目录和实验文档。
 
 ## 1. 仓库结构
 
@@ -14,10 +14,8 @@
 | `jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01/` | JiT-B/16 的 clean、noised、pred、缓存及 CFG 消融，也支持 JiT-L/16。 |
 | `jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer/` | 只在指定 JiT blocks 注入 patch AdaLN 的消融，默认 blocks 4–7。 |
 | [`jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate/`](jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate/README.md) | 每个选中 block 对当前图像 patch 做平均池化，预测逐样本的 grounding 系数。 |
-| [`jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate_ig_pred/`](jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate_ig_pred/README.md) | 沿用 Table 12 的 patch gate，训练时用冻结 DDT 的单次 full/base 预测按采样区间做 IG，生成配对的 grounding tokens。 |
-| [`jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate_grounding_only/`](jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate_grounding_only/README.md) | RAEv2 DDT-XL 按类别生成 grounding，Pixel JiT 仅接收 grounding，在 `v_0_1` 与 `v_0_0` 之间做 CFG。 |
 | `PixelDiTv2_cond_RAEv2/` | PixelDiT2-H/16 + RAEv2 grounding + REPA 的 scale 实验。 |
-| `exp1113.tex` | 最新实验表格，当前为 Table 1–14 和两张参考附表。 |
+| `exp1113.tex` | 最新实验表格，当前为 Table 1–16 和两张参考附表。 |
 | `exp.md` | 与 `.tex` 对应的实验结果说明、当前进度和表格阅读约定。 |
 
 各实验的训练与采样入口见对应目录内的 README。
