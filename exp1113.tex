@@ -363,14 +363,14 @@
     \centering
     \small
     \setlength{\tabcolsep}{3pt}
-    \caption{Stage 1: frozen RAE DDT-XL; Stage 2: Pixel JiT-B/16 using pooled-patch gates on blocks 4, 5, 6 and 7 (zero-based) with independent label and grounding dropout ($p=0.1$). Training uses a single prediction with $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$.}
+    \caption{Frozen RAE DDT-XL supplies single-step grounding predictions at $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$. In Pixel JiT-B/16 blocks $\ell\in\{4,5,6,7\}$ (zero-based), a two-layer MLP with a sigmoid output maps the mean of the 256 input image patches to a per-sample scalar $a_\ell$. This gate scales the projected grounding token $g_i$ for each patch $i$. Label and grounding dropout are independent ($p=0.1$ each).}
     \label{tab:raev2xl_jitb_select_layer_patch_gate_inddrop_results}
     \resizebox{1.0\textwidth}{!}{%
     \begin{tabular}{c c c c c c c c c}
         \toprule
         Method & E\_D & E\_P & D\_euler100 & P\_heun50 & loss\_jit & loss\_dino & FID $\downarrow$ & IS $\uparrow$ \\
         \midrule
-        \multicolumn{9}{@{}l}{\textit{c = $t_{\mathrm{pixel}} + y + W_g z_{\mathrm{cond}}$ (single-step prediction; pooled-patch gates on blocks 4, 5, 6, 7; independent dropout)}} \\
+        \multicolumn{9}{@{}l}{$c_{\ell,i}=E_t(t_{\mathrm{pixel}})+E_y(y)+a_\ell\,\mathrm{Proj}(g_i)$ \quad \textit{(grounded image patches in selected blocks)}} \\
         \multirow{4}{*}{\textbf{stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-pred-4567-patch-gate-inddrop}}
         & 80 & 20 & 1.0/1.78 & 2.0;[0.1,1] & 0.0416 & -- & 15.39 & 146.3 \\
         & & 40 & & 2.0;[0.1,1] & 0.0389 & -- & 3.26 & 223.9 \\
@@ -385,14 +385,15 @@
     \centering
     \small
     \setlength{\tabcolsep}{3pt}
-    \caption{Stage 1: frozen RAE DDT-XL; Stage 2: Pixel JiT-B/16 using pooled-patch gates on blocks 4, 5, 6 and 7 (zero-based), grounding-only Pixel CFG and grounding dropout ($p=0.1$). Training uses a single prediction with $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$.}
+    \caption{Grounding-only Pixel JiT-B/16. Only the frozen RAE DDT-XL receives the class label $y$. Pixel JiT removes the class embedding from both AdaLN and the 32 context tokens, which start from learned vectors shared across samples. In blocks $\ell\in\{4,5,6,7\}$ (zero-based), a two-layer MLP with a sigmoid output maps the mean of the 256 input image patches to a per-sample gate $a_\ell$. Training uses single-step grounding predictions at $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$ and drops grounding with probability $0.1$. Pixel CFG uses $v_{0,1}$ as the positive branch and $v_{0,0}$ as the reference.}
     \label{tab:raev2xl_jitb_patch_gate_grounding_only_results}
     \resizebox{1.0\textwidth}{!}{%
     \begin{tabular}{c c c c c c c c c}
         \toprule
         Method & E\_D & E\_P & D\_euler100 & P\_heun50 & loss\_jit & loss\_dino & FID $\downarrow$ & IS $\uparrow$ \\
         \midrule
-        \multicolumn{9}{@{}l}{\textit{c = $t_{\mathrm{pixel}} + y + W_g z_{\mathrm{cond}}$ (single-step prediction; pooled-patch gates on blocks 4, 5, 6, 7; grounding-only CFG)}} \\
+        \multicolumn{9}{@{}l}{$c_{\ell,i}=E_t(t_{\mathrm{pixel}})+a_\ell\,\mathrm{Proj}(g_i)$ \quad \textit{(grounded image patch $i$ in selected block $\ell$)}} \\
+        \multicolumn{9}{@{}l}{$c=E_t(t_{\mathrm{pixel}})$ \quad \textit{(context tokens, other blocks, final layer, or when grounding is dropped)}} \\
         \multirow{4}{*}{\textbf{stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-pred-4567-patch-gate-grounding-only}}
         & 80 & 20 & 1.0/1.78 & 2.0;[0.1,1] & 0.0417 & -- & 15.92 & 146.9 \\
         & & 40 & & 2.0;[0.1,1] & 0.0390 & -- & 3.27 & 224.4 \\
@@ -414,7 +415,7 @@
         \toprule
         Method & E\_D & E\_P & D\_euler100 & P\_heun50 & loss\_jit & loss\_dino & FID $\downarrow$ & IS $\uparrow$ \\
         \midrule
-        \multicolumn{9}{@{}l}{\textit{c = $t_{\mathrm{pixel}} + y + W_g z_{\mathrm{cond}}$ (IG single-step prediction; pooled-patch gates on blocks 4, 5, 6, 7; independent dropout)}} \\
+        \multicolumn{9}{@{}l}{$c_{\ell,i}=E_t(t_{\mathrm{pixel}})+E_y(y)+a_\ell\,\mathrm{Proj}(g_i)$ \quad \textit{($g_i$ from interval-guided prediction)}} \\
         \multirow{4}{*}{\textbf{stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-ig-pred-4567-patch-gate-inddrop}}
         & 80 & 20 & 1.0/1.78 & 2.0;[0.1,1] & 0.0419 & -- & 15.17 & 147.7 \\
         & & 40 & & 2.0;[0.1,1] & 0.0392 & -- & 3.18 & 226.3 \\
