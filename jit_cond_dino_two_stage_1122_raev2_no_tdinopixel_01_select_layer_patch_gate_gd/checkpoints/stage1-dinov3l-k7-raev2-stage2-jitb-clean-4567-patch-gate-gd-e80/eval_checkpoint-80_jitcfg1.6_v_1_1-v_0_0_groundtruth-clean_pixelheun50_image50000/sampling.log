@@ -1,0 +1,126 @@
+/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/envs/irepa-py310-cu126-20261015/bin/python -m torch.distributed.run --standalone --nnodes=1 --nproc_per_node=8 grounding_evaluation.py --checkpoint /mnt/shared-storage-user/datafactory-share/gushishen/agent-z/jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate_gd/checkpoints/stage1-dinov3l-k7-raev2-stage2-jitb-clean-4567-patch-gate-gd-e80/checkpoint-80.pth --grounding_layers 4 5 6 7 --condition_mode_pixel clean --dino_stat_path /mnt/shared-storage-user/datafactory-share/gushishen/agent-z/jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate_gd/../RAEv2/stage1/imagenet/dinov3l-k7/stats.pt --dino_encoder_weights_path /mnt/shared-storage-user/datafactory-share/gushishen/agent-z/pretrain_models/dinov3_vitl16_pretrain_lvd1689m-8aa4cbdd.pth --dino_encoder_repo /mnt/shared-storage-user/datafactory-share/gushishen/agent-z/Pixel_DIffusion/Ours_BaseT_rmsnorm2_Residual_1016/SSL_code/dinov3 --data_path /mnt/shared-storage-user/datafactory-share/gushishen/imagenet --output_dir /mnt/shared-storage-user/datafactory-share/gushishen/agent-z/jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate_gd/checkpoints/stage1-dinov3l-k7-raev2-stage2-jitb-clean-4567-patch-gate-gd-e80/eval_checkpoint-80_jitcfg1.6_v_1_1-v_0_0_groundtruth-clean_pixelheun50_image50000 --seed 0 --grounding_split val --steps_pixel 50 --sampling_method_pixel heun --cfg_pixel 1.6 --cfg_branches_pixel v_1_1 v_0_0 --interval_min_pixel 0.1 --interval_max_pixel 1.0 --gen_bsz 256 --num_images 50000 
+| distributed init (rank 0): env://, gpu 0
+| distributed init (rank 4): env://, gpu 4
+[rank4]:[W1202 17:06:14.468437272 ProcessGroupNCCL.cpp:4715] [PG ID 0 PG GUID 0 Rank 4]  using GPU 4 as device used by this process is currently unknown. This can potentially cause a hang if this rank to GPU mapping is incorrect. You can pecify device_id in init_process_group() to force use of a particular device.
+| distributed init (rank 3): env://, gpu 3
+[rank3]:[W1202 17:06:14.500370108 ProcessGroupNCCL.cpp:4715] [PG ID 0 PG GUID 0 Rank 3]  using GPU 3 as device used by this process is currently unknown. This can potentially cause a hang if this rank to GPU mapping is incorrect. You can pecify device_id in init_process_group() to force use of a particular device.
+| distributed init (rank 2): env://, gpu 2
+| distributed init (rank 7): env://, gpu 7
+[rank2]:[W1202 17:06:15.415513666 ProcessGroupNCCL.cpp:4715] [PG ID 0 PG GUID 0 Rank 2]  using GPU 2 as device used by this process is currently unknown. This can potentially cause a hang if this rank to GPU mapping is incorrect. You can pecify device_id in init_process_group() to force use of a particular device.
+[rank0]:[W1202 17:06:15.417968011 ProcessGroupNCCL.cpp:4715] [PG ID 0 PG GUID 0 Rank 0]  using GPU 0 as device used by this process is currently unknown. This can potentially cause a hang if this rank to GPU mapping is incorrect. You can pecify device_id in init_process_group() to force use of a particular device.
+[rank7]:[W1202 17:06:15.418874832 ProcessGroupNCCL.cpp:4715] [PG ID 0 PG GUID 0 Rank 7]  using GPU 7 as device used by this process is currently unknown. This can potentially cause a hang if this rank to GPU mapping is incorrect. You can pecify device_id in init_process_group() to force use of a particular device.
+| distributed init (rank 6): env://, gpu 6
+[rank6]:[W1202 17:06:15.425376582 ProcessGroupNCCL.cpp:4715] [PG ID 0 PG GUID 0 Rank 6]  using GPU 6 as device used by this process is currently unknown. This can potentially cause a hang if this rank to GPU mapping is incorrect. You can pecify device_id in init_process_group() to force use of a particular device.
+| distributed init (rank 1): env://, gpu 1
+| distributed init (rank 5): env://, gpu 5
+[rank1]:[W1202 17:06:15.459404986 ProcessGroupNCCL.cpp:4715] [PG ID 0 PG GUID 0 Rank 1]  using GPU 1 as device used by this process is currently unknown. This can potentially cause a hang if this rank to GPU mapping is incorrect. You can pecify device_id in init_process_group() to force use of a particular device.
+[rank5]:[W1202 17:06:15.461803130 ProcessGroupNCCL.cpp:4715] [PG ID 0 PG GUID 0 Rank 5]  using GPU 5 as device used by this process is currently unknown. This can potentially cause a hang if this rank to GPU mapping is incorrect. You can pecify device_id in init_process_group() to force use of a particular device.
+[17:06:19.383656] Arguments:
+Namespace(img_size=256,
+class_num=1000,
+attn_dropout=0.0,
+proj_dropout=0.0,
+t_eps=0.05,
+label_drop_prob=0.1,
+epochs=200,
+warmup_epochs=5,
+batch_size=128,
+lr=None,
+blr=5e-05,
+min_lr=0.0,
+lr_schedule='constant',
+weight_decay=0.0,
+ema_decay1=0.9999,
+ema_decay2=0.9996,
+seed=0,
+start_epoch=0,
+num_workers=12,
+pin_mem=True,
+data_path='/mnt/shared-storage-user/datafactory-share/gushishen/imagenet',
+output_dir='/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate_gd/checkpoints/stage1-dinov3l-k7-raev2-stage2-jitb-clean-4567-patch-gate-gd-e80/eval_checkpoint-80_jitcfg1.6_v_1_1-v_0_0_groundtruth-clean_pixelheun50_image50000',
+resume='',
+save_last_freq=5,
+save_interval=80,
+log_freq=100,
+device='cuda',
+world_size=8,
+local_rank=-1,
+dist_on_itp=False,
+dist_url='env://',
+grounding_drop_p=0.1,
+cfg_branches_pixel=['v_1_1',
+'v_0_0'],
+dino_stat_path='/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate_gd/../RAEv2/stage1/imagenet/dinov3l-k7/stats.pt',
+dino_encoder_weights_path='/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/pretrain_models/dinov3_vitl16_pretrain_lvd1689m-8aa4cbdd.pth',
+dino_encoder_repo='/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/Pixel_DIffusion/Ours_BaseT_rmsnorm2_Residual_1016/SSL_code/dinov3',
+raev2_checkpoint='',
+raev2_config='',
+model='JiT-B/16',
+grounding_layers=[4,
+5,
+6,
+7],
+condition_mode_pixel='clean',
+noise_beta_dino_pixel=0.25,
+t_dino_pixel_left=0.75,
+t_dino_pixel_right=1.0,
+t_dino_pixel=None,
+t_mean_pixel=-0.8,
+t_std_pixel=0.8,
+noise_scale_pixel=1.0,
+steps_pixel=50,
+sampling_method_pixel='heun',
+cfg_pixel=1.6,
+interval_min_pixel=0.1,
+interval_max_pixel=1.0,
+dist_timeout=60,
+num_images=50000,
+gen_bsz=256,
+eval_freq=20,
+online_eval=False,
+evaluate_gen=True,
+checkpoint='/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate_gd/checkpoints/stage1-dinov3l-k7-raev2-stage2-jitb-clean-4567-patch-gate-gd-e80/checkpoint-80.pth',
+grounding_split='val',
+match_dino_noise_rng=True,
+init_pixel='',
+init_pixel_weights='model',
+skip_metrics=False,
+training_stage='pixel_patch_gate_gd',
+latent_spec={'encoder': 'dinov3l-k7',
+'stats_sha256': '40e57d9d38a267dc258043c081094d276382c29ebccc1bd8c38f4dd11e81ba77',
+'normalization': 'raev2_multilayer_mean_plus_global_zscore_eps1e-5'},
+rank=0,
+gpu=0,
+distributed=True,
+dist_backend='nccl')
+[17:06:33.275269] Resumed Pixel JiT checkpoint at epoch 80
+[17:06:33.638915] Grounding upper bound: real val clean images, t_dino_pixel=1; DinoDiT bypassed
+[17:06:33.638955] Loaded Pixel checkpoint: /mnt/shared-storage-user/datafactory-share/gushishen/agent-z/jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate_gd/checkpoints/stage1-dinov3l-k7-raev2-stage2-jitb-clean-4567-patch-gate-gd-e80/checkpoint-80.pth; epoch=80
+[17:06:33.677165] Save to: /mnt/shared-storage-user/datafactory-share/gushishen/agent-z/jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate_gd/checkpoints/stage1-dinov3l-k7-raev2-stage2-jitb-clean-4567-patch-gate-gd-e80/eval_checkpoint-80_jitcfg1.6_v_1_1-v_0_0_groundtruth-clean_pixelheun50_image50000/epoch80-dinorealval-steps0-cfg1.0-interval0.0-0.0_pixelheun-steps50-cfg1.6-interval0.1-1.0-image50000-res256
+[17:06:33.677655] Generation step 0/25
+[17:07:10.559519] Generation step 1/25
+[17:07:42.745930] Generation step 2/25
+[17:08:14.148544] Generation step 3/25
+[17:08:44.837640] Generation step 4/25
+[17:09:16.137501] Generation step 5/25
+[17:09:47.036096] Generation step 6/25
+[17:10:18.416010] Generation step 7/25
+[17:10:49.428312] Generation step 8/25
+[17:11:20.831397] Generation step 9/25
+[17:11:53.013723] Generation step 10/25
+[17:12:24.054279] Generation step 11/25
+[17:12:55.896164] Generation step 12/25
+[17:13:28.181537] Generation step 13/25
+[17:13:58.979692] Generation step 14/25
+[17:14:30.384222] Generation step 15/25
+[17:15:00.739560] Generation step 16/25
+[17:15:32.500326] Generation step 17/25
+[17:16:04.065410] Generation step 18/25
+[17:16:35.146456] Generation step 19/25
+[17:17:07.539993] Generation step 20/25
+[17:17:38.604831] Generation step 21/25
+[17:18:10.331651] Generation step 22/25
+[17:18:41.562277] Generation step 23/25
+[17:19:15.043745] Generation step 24/25
+[17:20:39.145880] FID: 2.8384, Inception Score: 210.4426
+[rank0]:[W1202 17:20:48.899415116 ProcessGroupNCCL.cpp:1476] Warning: WARNING: destroy_process_group() was not called before program exit, which can leak resources. For more info, please see https://pytorch.org/docs/stable/distributed.html#shutdown (function operator())

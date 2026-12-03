@@ -46,7 +46,7 @@ $$
 
 ## 训练
 
-在本目录运行以下脚本。用 `REPA_ENCODER_WEIGHTS_PATH` 指定 `dinov2_vitb14_pretrain.pth`。对齐层 `REPA_ALIGN_LAYER` 从 1 开始计数，默认 8。系数 `REPA_WEIGHT` 默认 0.5，设为 0 可运行 FM 对照。默认使用 pred grounding、均匀时间 `U[0.75,1)` 和 80 epochs。类别与 grounding 的 dropout 概率分别由 `LABEL_DROP_PROB` 和 `GROUNDING_DROP_P` 指定，默认均为 0.1，各自独立采样。grounding 被屏蔽的样本只接收全局条件。
+在本目录运行以下脚本。用 `REPA_ENCODER_WEIGHTS_PATH` 指定 `dinov2_vitb14_pretrain.pth`。对齐层 `REPA_ALIGN_LAYER` 从 1 开始计数，默认 8。系数 `REPA_WEIGHT` 默认 0.5，设为 0 可运行 FM 对照。默认使用 IG-pred grounding、均匀时间 `U[0.75,1)` 和 80 epochs，GPU1 八卡从 scratch 训练。类别与 grounding 的 dropout 概率分别由 `LABEL_DROP_PROB` 和 `GROUNDING_DROP_P` 指定，默认均为 0.1，各自独立采样。grounding 被屏蔽的样本只接收全局条件。
 
 ```bash
 bash sh/stage1_dinov3l_k7_raev2_stage2_jitb_0.75_1_ig_pred_4567_patch_gate_inddrop_repa_e80.sh --dry-run
@@ -57,6 +57,6 @@ bash sh/stage1_dinov3l_k7_raev2_stage2_jitb_0.75_1_ig_pred_4567_patch_gate_inddr
 
 ## 采样与权重加载
 
-`sh/sample_pixel_raev2_e80_jit_cfgs.sh` 默认读取本实验的 E80 checkpoint。用 `CFGS=2.0` 对齐 Table 14 的 Pixel 引导强度，`CFG_BRANCHES_PIXEL` 按正分支、参考分支指定，默认 `v_1_1 v_0_0`。自定义选层时，采样请传入对应的 `CHECKPOINT` 和 `GROUNDING_LAYERS`。
+`sh/sample_pixel_raev2_e80_jit_cfgs.sh` 默认在 GPU1 读取本实验的 E80 checkpoint，并以 `CFGS=2.0` 对齐 Table 14 的 Pixel 引导强度。`CFG_BRANCHES_PIXEL` 按正分支、参考分支指定，默认 `v_1_1 v_0_0`。自定义选层时，采样请传入对应的 `CHECKPOINT` 和 `GROUNDING_LAYERS`。
 
 `--resume` 使用本实验的 checkpoint 恢复模型、EMA 和优化器。`--init_pixel` 可以从 Table 14 的 IG-pred 权重初始化 JiT 主干，REPA 投影从头训练。

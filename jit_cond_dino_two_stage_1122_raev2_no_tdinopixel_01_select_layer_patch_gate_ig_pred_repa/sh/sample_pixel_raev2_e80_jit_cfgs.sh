@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-GPU_HOST="${GPU_HOST:-agent-gpu-l2-2}"
+GPU_HOST="${GPU_HOST:-agent-gpu-l2-1}"
 PYTHON_BIN="${PYTHON_BIN:-/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/envs/irepa-py310-cu126-20261015/bin/python}"
 IMAGENET_ROOT="${IMAGENET_ROOT:-/mnt/shared-storage-user/datafactory-share/gushishen/imagenet}"
 DINO_STAT_PATH="${DINO_STAT_PATH:-$PROJECT_ROOT/../RAEv2/stage1/imagenet/dinov3l-k7/stats.pt}"
 DINO_ENCODER_WEIGHTS_PATH="${DINO_ENCODER_WEIGHTS_PATH:-/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/pretrain_models/dinov3_vitl16_pretrain_lvd1689m-8aa4cbdd.pth}"
 DINO_ENCODER_REPO="${DINO_ENCODER_REPO:-/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/Pixel_DIffusion/Ours_BaseT_rmsnorm2_Residual_1016/SSL_code/dinov3}"
-RAEV2_ROOT="${RAEV2_ROOT:-/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/Pixel_DIffusion/RAEv2}"
+RAEV2_ROOT="${RAEV2_ROOT:-$PROJECT_ROOT/../RAEv2}"
 RAEV2_CHECKPOINT="${RAEV2_CHECKPOINT:-/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/RAEv2/stage2/imagenet/dinov3l-k7/checkpoint.pt}"
 RAEV2_CONFIG="${RAEV2_CONFIG:-$RAEV2_ROOT/configs/stage2/sampling/imagenet-dinov3l-k7.yaml}"
 CHECKPOINT="${CHECKPOINT:-$PROJECT_ROOT/checkpoints/stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-ig-pred-4567-patch-gate-inddrop-repa-e80/checkpoint-80.pth}"
@@ -16,7 +16,7 @@ NUM_IMAGES="${NUM_IMAGES:-50000}"
 GEN_BSZ="${GEN_BSZ:-256}"
 STEPS_PIXEL="${STEPS_PIXEL:-50}"
 SEED="${SEED:-0}"
-read -r -a cfgs <<< "${CFGS:-2.1 2.3}"
+read -r -a cfgs <<< "${CFGS:-2.0}"
 read -r -a cfg_branches <<< "${CFG_BRANCHES_PIXEL:-v_1_1 v_0_0}"
 if [[ ${#cfg_branches[@]} -ne 2 || ! ${cfg_branches[0]} =~ ^v_[01]_[01]$ ||
       ! ${cfg_branches[1]} =~ ^v_[01]_[01]$ || ${cfg_branches[0]} == "${cfg_branches[1]}" ]]; then
@@ -24,7 +24,7 @@ if [[ ${#cfg_branches[@]} -ne 2 || ! ${cfg_branches[0]} =~ ^v_[01]_[01]$ ||
     exit 2
 fi
 if [[ $# -gt 1 || ( $# -eq 1 && "${1:-}" != --dry-run ) ]]; then
-    echo '用法：CHECKPOINT=/abs/checkpoint-80.pth CFGS="2.1 2.3" bash sh/sample_pixel_raev2_e80_jit_cfgs.sh [--dry-run]' >&2
+    echo '用法：CHECKPOINT=/abs/checkpoint-80.pth CFGS="2.0" bash sh/sample_pixel_raev2_e80_jit_cfgs.sh [--dry-run]' >&2
     exit 2
 fi
 if [[ "${1:-}" != --dry-run ]]; then

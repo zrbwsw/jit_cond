@@ -22,7 +22,7 @@ run_torch() {
     export PRETRAIN_MODELS_ROOT="${PRETRAIN_MODELS_ROOT:-/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/pretrain_models}"
     export FID_STATS_ROOT="${FID_STATS_ROOT:-/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/fid_stats}"
     export DINOV3_REPO="${DINOV3_REPO:-/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/Pixel_DIffusion/Ours_BaseT_rmsnorm2_Residual_1016/SSL_code/dinov3}"
-    export RAEV2_ROOT="${RAEV2_ROOT:-/mnt/shared-storage-user/datafactory-share/gushishen/agent-z/Pixel_DIffusion/RAEv2}"
+    export RAEV2_ROOT="${RAEV2_ROOT:-$ROOT/../RAEv2}"
     export PYTHONPATH="$ROOT:$RAEV2_ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
     export PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1
     export OMP_NUM_THREADS="${OMP_NUM_THREADS:-2}"

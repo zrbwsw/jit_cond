@@ -27,7 +27,7 @@ def evaluate(model_without_ddp, args, epoch, batch_size=64, log_writer=None):
     model_without_ddp.eval()
     try:
         with use_ema(model_without_ddp):
-            _evaluate_ema(model_without_ddp, args, epoch, batch_size, log_writer)
+            return _evaluate_ema(model_without_ddp, args, epoch, batch_size, log_writer)
     finally:
         model_without_ddp.train(was_training)
 
@@ -122,3 +122,4 @@ def _evaluate_ema(model_without_ddp, args, epoch, batch_size, log_writer):
 
     if misc.is_dist_avail_and_initialized():
         torch.distributed.barrier()
+    return save_folder

@@ -10,6 +10,7 @@ export EPOCHS="${EPOCHS:-80}"
 export JIT_CFG="${JIT_CFG:-2.0}"
 export GPU_HOST="${GPU_HOST:-agent-gpu-l2-1}"
 export MODEL="${MODEL:-JiT-B/16}"
+export REPA_WEIGHT="${REPA_WEIGHT:-0.5}" REPA_ALIGN_LAYER="${REPA_ALIGN_LAYER:-8}"
 export CONDITION_MODE=pred T_DINO_PIXEL=
 export T_DINO_PIXEL_LEFT=0.75 T_DINO_PIXEL_RIGHT=1.0
 export EXP_NAME="${EXP_NAME:-stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-ig-pred-4567-patch-gate-inddrop-repa-e${EPOCHS}}"
