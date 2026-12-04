@@ -1,0 +1,22 @@
+seed: 42
+global_batch: 512
+steps: 5000
+warmup: 500
+lr: 1.0e-5
+betas: [0.9, 0.95]
+grad_clip: 1.0
+beta: 0.999
+fd_eps: 0.01
+warm_images: 50000
+inference_batch_per_rank: 8
+ddp_loss_scale: world
+checkpoint_activations: true
+log_every: 10
+sample_every: 500
+eval_every: 1000
+eval_images: 5000
+save_every: 1000
+judges:
+  siglip2: {model: vit_so400m_patch16_siglip_256.v2_webli, size: 224, dim: 1152, stats: vit_so400m_patch16_siglip_256_v2_webli_in256_t224_stats.npz}
+  inception: {model: inception, size: 256, dim: 2048, stats: guided_diffusion_stats.npz}
+  mae: {model: vit_large_patch16_224.mae, size: 224, dim: 1024, stats: vit_large_patch16_224_mae_in256_t224_stats.npz}

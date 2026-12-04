@@ -1,0 +1,31 @@
+# FD-Loss Table 3 iMF-XL settings applied to RAEv2 DDT-XL.
+seed: 1
+global_batch: 1024
+steps: 125000
+warmup: 6250
+upstream_schedule: true
+lr: 1.0e-6
+betas: [0.9, 0.95]
+grad_clip: 0
+beta: 0.999
+fd_eps: 0.01
+warm_images: 50000
+warm_batch_per_rank: 64
+inference_batch_per_rank: 256
+ddp_loss_scale: 1
+checkpoint_activations: false
+clamp_training_rgb: false
+compile_ddt: true
+ema_halflife_kimg: [250, 500, 1000, 2000]
+log_every: 20
+save_every: 6250
+export_every: 12500
+sample_every: 62500
+# The upstream 1000-epoch online interval exceeds this 100-epoch run.
+# The launcher evaluates the final raw model and all four EDM averages offline.
+eval_every: 0
+eval_images: 50000
+judges:
+  siglip2: {model: vit_so400m_patch16_siglip_256.v2_webli, size: 224, dim: 1152, stats: vit_so400m_patch16_siglip_256_v2_webli_in256_t224_stats.npz}
+  mae: {model: vit_large_patch16_224.mae, size: 224, dim: 1024, stats: vit_large_patch16_224_mae_in256_t224_stats.npz}
+  inception: {model: inception, size: 256, dim: 2048, stats: guided_diffusion_stats.npz}
