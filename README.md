@@ -1,22 +1,26 @@
-# PixelCond：Semantic → Pixel 生成实验
+# PixelCond 两阶段图像生成实验
 
-本项目研究两阶段图像生成：先由冻结的语义生成模型产生 patch-level latent tokens，再用这些 tokens 条件化 Pixel-space JiT / PixelDiT，直接生成 RGB 图像。
+本项目主要在 ImageNet 256×256 上研究两阶段生成。冻结的 RAEv2 DDT-XL 先生成语义 patch tokens，JiT 或 PixelDiT2 再用这些 tokens 引导像素空间的去噪，直接生成 RGB 图像。
 
-实验以 ImageNet `256×256` 为主。仓库包含基线源码、四个实验目录和实验文档。
+**继续 PixelDiT2-H/16 实验**请先读 [Table 10 的 E80 CFG sweep 交接说明](TABLE10_SWEEP.md)。截至 2026-12-16，六个方法已有 19 组完整的离线 50K 结果。还需测试全层无 REPA 的 CFG 1.4、全层 + REPA 的 1.4 和第 4–7 层 + REPA 的 1.3。每个方法独立选择最佳 CFG。
 
 ## 1. 仓库结构
 
 | 目录 | 作用 |
 | --- | --- |
-| `JiT/` | Follow 的 pixel-space JiT 基线源码，包含原始 RGB flow-matching、AdaLN 和 Heun sampler。 |
-| `RAEv2/` | Follow 的 RAEv2 源码：DINO feature space、统计值、decoder，以及 Stage 2 latent-space DDT。 |
-| `PixelDiT/` | Follow 的 PixelDiT / PixelDiT2 源码，提供 PixelDiT2-H 主干和 REPA 逻辑。 |
+| [JiT](JiT/README.md) | 像素空间 JiT 基线，包含 RGB flow matching、AdaLN 和 Heun 采样。 |
+| [RAEv2](RAEv2/README.md) | DINO 特征归一化、decoder 和语义空间 DDT 的实现与配置。 |
+| [PixelDiT](PixelDiT/README.md) | PixelDiT 和 PixelDiT2 基线，提供 H 主干及 REPA 实现。 |
 | `jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01/` | JiT-B/16 的 clean、noised、pred、缓存及 CFG 消融，也支持 JiT-L/16。 |
 | `jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer/` | 只在指定 JiT blocks 注入 patch AdaLN 的消融，默认 blocks 4–7。 |
 | [`jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate/`](jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate/README.md) | 每个选中 block 对当前图像 patch 做平均池化，预测逐样本的 grounding 系数。 |
-| `PixelDiTv2_cond_RAEv2/` | PixelDiT2-H/16 + RAEv2 grounding + REPA 的 scale 实验。 |
-| `exp1113.tex` | 最新实验表格，当前为 Table 1–16 和两张参考附表。 |
-| `exp.md` | 与 `.tex` 对应的实验结果说明、当前进度和表格阅读约定。 |
+| [IG-pred](jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate_ig_pred/README.md) 和 [IG-pred + REPA](jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate_ig_pred_repa/README.md) | JiT-B 的单步 IG 预测及特征对齐实验。 |
+| [Grounding only](jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate_grounding_only/README.md) 和 [真实图像 grounding](jit_cond_dino_two_stage_1122_raev2_no_tdinopixel_01_select_layer_patch_gate_gd/README.md) | 分别检验移除 Pixel 类别条件、改用真实图像语义特征的影响。 |
+| [PixelDiTv2_cond_RAEv2](PixelDiTv2_cond_RAEv2/README.md) | 早期 PixelDiT2-H/16 grounding 与 REPA 对照实验。 |
+| [PixelDiT2-H/16 IG-pred](PixelDiTv2_cond_RAEv2_select_layer_patch_gate_ig_pred/README.md) | Table 10 的选层、patch gate、独立 dropout 及 REPA 消融。 |
+| [RAEv2_FD_posttrain](RAEv2_FD_posttrain/README.md) 和 [RAEv2_Image_FD_SIM](RAEv2_Image_FD_SIM/README.md) | 分别在 latent 空间和图像空间进行一步生成的 FD 后训练。 |
+| [TABLE10_SWEEP.md](TABLE10_SWEEP.md) | E80 断点、离线采样、下一档 CFG 及停止条件。 |
+| [exp1113.tex](exp1113.tex) 和 [exp.md](exp.md) | 论文表格源码及历史实验记录。 |
 
 各实验的训练与采样入口见对应目录内的 README。
 
@@ -42,13 +46,13 @@ clean RGB [-1,1]
 - **noised**：使用 `z_cond = t_dino_pixel * clean + (1 - t_dino_pixel) * noise`。
 - **pred**：先按 noised 构造 latent，再由 frozen RAEv2 DDT 做一次 clean x-prediction，使用预测 tokens。
 
-Pixel 条件统一为：
+基础模型使用以下 Pixel 条件。选层实验只在指定层加入 grounding，patch gate 实验还会用当前层预测的标量缩放该项。
 
 ```text
 cond = E_pixel(t_pixel) + E_y(y) + W_g(z_cond)
 ```
 
-`t_dino_pixel` 只用于 corruption 或 DDT 调用，**不作为额外 embedding 注入 Pixel condition**。时间分布可配置：
+`t_dino_pixel` 只用于 corruption 或 DDT 调用，**不作为额外 embedding 注入 Pixel condition**。以下时间参数适用于 JiT 的 `_01` 系列。
 
 - `--t_dino_pixel_left` / `--t_dino_pixel_right`：默认 `0.75` / `1.0`，即 `U[0.75,1)`；
 - `--t_dino_pixel`：设置固定值并覆盖区间，例如 `0.5` 表示 50% clean + 50% noise；
@@ -113,7 +117,7 @@ PixelDiT2-H/16 scale 实验：
 - 使用 PixelDiT2-H 主干、patch embedding、RoPE、context tokens 和 REPA；
 - 保留 `L = L_fm + 0.5 * L_cos`；
 - clean/noised/pred 均不使用额外 DINO time embedding；
-- 训练从初始化起独立丢弃 label 和 grounding，默认概率各为 0.1。Table 11 的历史 H 实验使用了 0.1 和 0；
+- 训练时独立丢弃 label 和 grounding，默认概率各为 0.1。早期 H 实验也使用过 0.1 和 0；
 - 采样默认使用 `v_1_1 / v_0_0`，也可选择四个分支中的任意两个不同分支。
 - RAEv2 DiT 和 Pixel DiT 分阶段显示采样进度，仅 rank 0 输出。
 
@@ -127,6 +131,12 @@ PixelDiT2-H/16 scale 实验：
 - `raev2_latent_sampler.py`：RAEv2 DDT pred、完整采样和进度条；
 - `sh/`：GPU 训练与采样脚本；
 - `tests/`：H 条件、REPA、CFG、进度和 checkpoint 测试。
+
+### `PixelDiTv2_cond_RAEv2_select_layer_patch_gate_ig_pred`
+
+Table 10 比较了三种 grounding 位置，每种各训练一对开启和关闭 REPA 的模型。层号从 0 开始。REPA 对齐 block 7 的输出，teacher 为 DINOv2-B/14，权重为 0.5。三种配置分别在 blocks 4–7、blocks 12–19、全部 32 个 blocks 加 final AdaLN 注入 grounding。训练时使用 DINOv3-L k=7、单步 IG-pred 和独立 dropout。
+
+六个模型统一使用 E80 快照。比较时固定语义采样器、Pixel 步数、种子和样本数，只对 Pixel CFG 做步长 0.1 的搜索。每个方法都在自己的最低 FID 附近补齐相邻两档，随后比较同一 grounding 位置下 REPA 对 FID、IS 和 FDR6 的影响。
 
 ## 4. 常用脚本
 
@@ -147,7 +157,9 @@ bash sh/stage1_dinov3l_k7_raev2_stage2_jitb_0.5_1_pred_e80.sh
 T_DINO_PIXEL=0.5 CONDITION_MODE=pred EPOCHS=80 bash sh/train_pixel_raev2.sh
 ```
 
-### PixelDiT2-H/16
+### PixelDiT2-H/16 的早期对照实验
+
+下列命令在 `PixelDiTv2_cond_RAEv2/` 中执行。
 
 ```bash
 # 已完成实验：默认 GPU2、80 epoch、定期评估
@@ -159,6 +171,17 @@ bash sh/sample_e60_keep_grounding_gpu1.sh
 
 可通过 `GPU_HOST=agent-gpu-l2-1` 或 `GPU_HOST=agent-gpu-l2-2` 覆盖默认节点，通过 `RESUME=/path/to/checkpoint-last.pth` 续训。新实验默认从 scratch，输出目录已存在时脚本会拒绝覆盖，除非明确设置 resume。
 
+### PixelDiT2-H/16 的 E80 离线 sweep
+
+从仓库根目录预览全层无 REPA 的下一档参数。该入口在 GPU 节点直接运行，无需原集群的 SSH 别名。
+
+```bash
+cd PixelDiTv2_cond_RAEv2_select_layer_patch_gate_ig_pred
+python sh/sample_e80_remote.py all 1.4 --dry-run
+```
+
+[交接说明](TABLE10_SWEEP.md) 包含下载、校验、正式采样和中断恢复步骤。每次运行只处理一个断点的一档 CFG。
+
 ## 5. 输出、日志和 GitHub 上传约定
 
 训练输出位于各实验目录的 `checkpoints/<experiment>/`：
@@ -167,6 +190,7 @@ bash sh/sample_e60_keep_grounding_gpu1.sh
 - `checkpoint-<epoch>.pth`：按脚本间隔保存的持久 checkpoint；
 - `train.log`：训练日志；
 - `eval_*/sampling.log`：评估与采样日志；
+- `eval_*/offline_metrics.json` 保存完整采样后的离线指标，`sampling.json` 记录采样参数和断点信息。
 - 其他 queue / keepalive 日志按脚本命名。
 
 上传约定：
@@ -193,9 +217,4 @@ python -m pytest -q tests
 for script in sh/*.sh; do bash -n "$script"; done
 ```
 
-实验结果和当前进度统一查看：
-
-- [exp.md](exp.md)：结果说明、未完成项和比较口径；
-- [exp1113.tex](exp1113.tex)：正式表格。
-
-当前重点结论包括 pred-B 的改进，以及 H 使用 keep-grounding 后相比默认 skip-grounding 的显著提升。具体数值以最新日志和 `exp.md` 为准，不在本 README 中静态维护。
+在对应实验目录执行上述检查。模型测试需要可用的 GPU 环境。历史记录见 [exp.md](exp.md)，论文表格见 [exp1113.tex](exp1113.tex)。Table 10 本轮交接以 [E80 sweep 说明](TABLE10_SWEEP.md) 和每次评估的原始指标为准。
