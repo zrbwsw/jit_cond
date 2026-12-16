@@ -21,7 +21,7 @@
     \centering
     \small
     \setlength{\tabcolsep}{3pt}
-    \caption{\textbf{JiT-B/16 both train and inference use clean image $\rightarrow$ DINOv3-B grounding.}}
+    \caption{\textbf{DINOv3-B grounding} in JiT-B/16. Clean-image variants use clean grounding at training and sampling.}
     \label{tab:jit_cond_training}
     \resizebox{1.0\textwidth}{!}{
     \begin{tabular}{c c c c c c}
@@ -78,7 +78,7 @@
     \centering
     \small
     \setlength{\tabcolsep}{3pt}
-    \caption{\textbf{Stage 1: DinoDiT; Stage 2: Pixel JiT using clean latent noised with $t_{\mathrm{dino\_pixel}}$.} For the joint-training rows up to E80, DinoDiT and Pixel JiT have independent parameters and objectives; the reported total is $\mathcal{L}=\mathcal{L}_{\mathrm{JiT}}+0.333\mathcal{L}_{\mathrm{DINO}}$. Pixel JiT uses $t_{\mathrm{pixel}}=\sigma(\epsilon_{\mathrm{pixel}})$ with $\epsilon_{\mathrm{pixel}}\sim\mathcal{N}(P_{\mathrm{mean}}=-0.8,P_{\mathrm{std}}=0.8)$; DinoDiT uses $t_{\mathrm{dino}}=\sigma(\epsilon_{\mathrm{dino}})$ with $\epsilon_{\mathrm{dino}}\sim\mathcal{N}(D_{\mathrm{mean}}=-1.2,D_{\mathrm{std}}=1.0)$. The clean-token corruption time for Pixel conditioning is $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$. For the clean-image reference row, DinoDiT sampling is bypassed and $t_{\mathrm{dino\_pixel}}=1$.}
+    \caption{\textbf{Joint DinoDiT and Pixel JiT training} with DINOv3-B/16 grounding. Through E80, the models optimize separate objectives and the logged total is $\mathcal{L}_{\mathrm{JiT}}+0.333\mathcal{L}_{\mathrm{DINO}}$. The logit-normal training times use $(\mu,\sigma)=(-0.8,0.8)$ for Pixel JiT and $(-1.2,1.0)$ for DinoDiT. Pixel conditioning corrupts grounding at $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$.}
     \label{tab:join_dino_dinov3b_results}
     \resizebox{1.0\textwidth}{!}{
     \begin{tabular}{c c c c c c c c c}
@@ -125,7 +125,7 @@
     \centering
     \small
     \setlength{\tabcolsep}{3pt}
-    \caption{\textbf{Stage 1: DinoDiT; Stage 2: Pixel JiT using a condition predicted once by DinoDiT.} The condition is $z_{\mathrm{cond}}=\mathrm{DinoDiT}_{E_d}(t_{\mathrm{dino\_pixel}}z+(1-t_{\mathrm{dino\_pixel}})\epsilon,t_{\mathrm{dino\_pixel}},y)$ with $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$, rather than the directly noised clean $z$. Pixel uses $t_{\mathrm{dino}}=1$ and only $\mathcal{L}_{\mathrm{JiT}}$ is optimized. For the clean-image reference row, DinoDiT sampling is bypassed and $t_{\mathrm{dino\_pixel}}=1$.}
+    \caption{\textbf{A frozen DinoDiT predicts grounding in one step} from $tz+(1-t)\epsilon$, using the corruption time $t=t_{\mathrm{dino\_pixel}}$ from Table~\ref{tab:join_dino_dinov3b_results}. Pixel JiT fixes $t_{\mathrm{dino}}=1$ and optimizes only $\mathcal{L}_{\mathrm{JiT}}$.}
     \label{tab:predict_independent_dinov3b_results}
     \resizebox{1.0\textwidth}{!}{%
     \begin{tabular}{c c c c c c c c c}
@@ -174,186 +174,169 @@
     \centering
     \small
     \setlength{\tabcolsep}{3pt}
-    \caption{Stage 1: frozen RAE DDT-XL; Stage 2: Pixel JiT using normalized DINOv3-L k=7 features. Training conditions Pixel JiT with clean-image DINOv3-L k=7 patch tokens, normalized by the RAEv2 statistics.}
+    \caption{JiT-B/16 switches to \textbf{DINOv3-L $k{=}7$ grounding with a frozen RAEv2 DDT-XL}. Latent corruption follows Table~\ref{tab:join_dino_dinov3b_results}. This series applies ImageNet normalization directly to RGB in $[-1,1]$. Sampling uses E80 DDT Euler-100 (CFG 1.0, IG 1.78 on $[0.1,1]$) and Pixel Heun-50 (CFG on $[0.1,1]$).}
     \label{tab:raev2_dinov3l_k7_results}
-    \resizebox{1.0\textwidth}{!}{%
-    \begin{tabular}{c c c c c c c c}
-        \toprule
-        Method & E\_D & E\_P & D\_euler100 & P\_heun50 & loss\_jit & FID $\downarrow$ & IS $\uparrow$ \\
-        \midrule
-        \multicolumn{8}{@{}l}{\textit{c = $t_{\mathrm{pixel}} + y + W_g z_{\mathrm{cond}}$ (RAEv2-normalized DINOv3-L k=7 patch tokens)}} \\
-        \multirow{7}{*}{\textbf{stage1-dinov3l-k7-raev2-stage2-jitb}}
-        & 80 & 20 & 1.0/1.78 & 2.9;[0.1,1] & 0.0358 & -- & -- \\
-        & & 40 & & 2.9;[0.1,1] & 0.0330 & 4.54 & 224.2 \\
-        & & 60 & & 2.9;[0.1,1] & 0.0320 & 3.98 & 230.0 \\
-        & & 80 & & 2.9;[0.1,1] & 0.0313 & 3.88 & 231.7 \\
-        & & 80 & & 2.0;[0.1,1] & & 3.50 & 231.9 \\
-        & & 160 &  & 2.0;[0.1,1] & 0.0305 & 3.38 & 232.1 \\
-        & & 240 & & 2.0;[0.1,1] & 0.0301 & \textbf{3.28} & 233.8 \\
-        \bottomrule
-    \end{tabular}%
-    }
-\end{table}
-
-\begin{table}[t]
-    \centering
-    \small
-    \setlength{\tabcolsep}{3pt}
-    \caption{Stage 1: frozen RAE DDT-XL; Stage 2: Pixel JiT using noised normalized DINOv3-L k=7 features. During training, clean-image features are corrupted as $z_{\mathrm{cond}}=t_{\mathrm{dino\_pixel}}z+(1-t_{\mathrm{dino\_pixel}})\epsilon$ with $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$. No additional DINO-time embedding is passed to Pixel JiT.}
     \label{tab:raev2_dinov3l_k7_noised_results}
-    \resizebox{1.0\textwidth}{!}{%
-    \begin{tabular}{c c c c c c c c}
-        \toprule
-        Method & E\_D & E\_P & D\_euler100 & P\_heun50 & loss\_jit & FID $\downarrow$ & IS $\uparrow$ \\
-        \midrule
-        \multicolumn{8}{@{}l}{\textit{c = $t_{\mathrm{pixel}} + y + W_g z_{\mathrm{cond}}$ (noised RAEv2-normalized DINOv3-L k=7 patch tokens)}} \\
-        \multirow{5}{*}{\textbf{stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-noised}}
-        & 80 & 20 & 1.0/1.78 & 2.9;[0.1,1] & 0.0378 & 14.91 & 147.2 \\
-        & & 40 & & 2.9;[0.1,1] & 0.0352 & 4.39 & 223.9 \\
-        & & 60 & & 2.9;[0.1,1] & 0.0343 & 3.78 & 229.9 \\
-        & & 80 & & 2.9;[0.1,1] & 0.0336 & 3.64 & 232.7 \\
-        & & 80 & & 2.0;[0.1,1] & & \textbf{3.23} & 233.6 \\
-        \bottomrule
-    \end{tabular}%
-    }
-\end{table}
-
-\begin{table}[t]
-    \centering
-    \small
-    \setlength{\tabcolsep}{3pt}
-    \caption{Stage 1: frozen RAE DDT-XL; Stage 2: Pixel JiT using a condition predicted once by RAE DDT-XL. During training, clean-image features are first corrupted with $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$ and then passed through the frozen predictor.}
     \label{tab:raev2_dinov3l_k7_pred_results}
-    \resizebox{1.0\textwidth}{!}{%
-    \begin{tabular}{c c c c c c c c}
+    \begin{tabular}{@{}l r r r r r@{}}
         \toprule
-        Method & E\_D & E\_P & D\_euler100 & P\_heun50 & loss\_jit & FID $\downarrow$ & IS $\uparrow$ \\
+        Method & Pixel epoch & CFG & $L_{\mathrm{JiT}}$ & FID $\downarrow$ & IS $\uparrow$ \\
         \midrule
-        \multicolumn{8}{@{}l}{\textit{c = $t_{\mathrm{pixel}} + y + W_g z_{\mathrm{cond}}$ (single-step prediction from noised RAEv2-normalized DINOv3-L k=7 patch tokens)}} \\
-        \multirow{5}{*}{\textbf{stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-pred}}
-        & 80 & 20 & 1.0/1.78 & 2.9;[0.1,1] & 0.0388 & 15.71 & 152.1 \\
-        & & 40 & & 2.9;[0.1,1] & 0.0360 & 4.25 & 223.6 \\
-        & & 60 & & 2.9;[0.1,1] & 0.0351 & 3.71 & 230.8 \\
-        & & 80 & & 2.9;[0.1,1] & 0.0344 & 3.54 & 232.8 \\
-        & & 80 & & 2.0;[0.1,1] & & \textbf{2.95} & 237.0 \\
+        \multirow{7}{*}{\textbf{Clean latent}} & 20 & 2.9 & 0.0358 & -- & -- \\
+         & 40 & 2.9 & 0.0330 & 4.54 & 224.2 \\
+         & 60 & 2.9 & 0.0320 & 3.98 & 230.0 \\
+         & 80 & 2.9 & 0.0313 & 3.88 & 231.7 \\
+         & 80 & 2.0 & -- & 3.50 & 231.9 \\
+         & 160 & 2.0 & 0.0305 & 3.38 & 232.1 \\
+         & 240 & 2.0 & 0.0301 & \textbf{3.28} & 233.8 \\
+        \hline
+        \multirow{5}{*}{\shortstack[l]{\textbf{Noised latent}\\\textbf{No $t_{\mathrm{dino\_pixel}}$ embedding}}} & 20 & 2.9 & 0.0378 & 14.91 & 147.2 \\
+         & 40 & 2.9 & 0.0352 & 4.39 & 223.9 \\
+         & 60 & 2.9 & 0.0343 & 3.78 & 229.9 \\
+         & 80 & 2.9 & 0.0336 & 3.64 & 232.7 \\
+         & 80 & 2.0 & -- & \textbf{3.23} & 233.6 \\
+        \hline
+        \multirow{5}{*}{\shortstack[l]{\textbf{One-step pred}\\\textbf{No $t_{\mathrm{dino\_pixel}}$ embedding}}} & 20 & 2.9 & 0.0388 & 15.71 & 152.1 \\
+         & 40 & 2.9 & 0.0360 & 4.25 & 223.6 \\
+         & 60 & 2.9 & 0.0351 & 3.71 & 230.8 \\
+         & 80 & 2.9 & 0.0344 & 3.54 & 232.8 \\
+         & 80 & 2.0 & -- & \textcolor{red}{\textbf{2.95}} & 237.0 \\
         \bottomrule
-    \end{tabular}%
-    }
+    \end{tabular}
 \end{table}
 
 \begin{table}[t]
     \centering
     \small
     \setlength{\tabcolsep}{3pt}
-    \caption{Stage 1: \textbf{fixed RGB resize[0,1]} frozen RAE DDT-XL; Stage 2: Pixel JiT-B/16 using predicted conditions with $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$. Clean-image features are corrupted with a uniformly sampled time and passed once through the frozen predictor.}
+    \caption{We \textbf{rescale RGB to $[0,1]$ before ImageNet normalization} and \textbf{vary the corruption time} $t_{\mathrm{dino\_pixel}}$. Grounding conditions every JiT-B/16 block and the final AdaLN. Cache rows share the Pixel checkpoint and sampled DDT latents. Samplers follow Table~\ref{tab:raev2_dinov3l_k7_results}.}
     \label{tab:raev2xl_jitb_pred_uniform_results}
-    \resizebox{1.0\textwidth}{!}{%
-    \begin{tabular}{l c c c c c c c}
-        \toprule
-        Method & E\_D & E\_P & D\_euler100 & P\_heun50 & loss\_jit & FID $\downarrow$ & IS $\uparrow$ \\
-        \midrule
-        \multicolumn{8}{@{}l}{\textit{c = $t_{\mathrm{pixel}} + y + W_g z_{\mathrm{cond}}$ (single-step prediction with $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$)}} \\
-        \multirow{5}{*}{\textbf{stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-pred}}
-        & 80 & 20 & 1.0/1.78 & 2.9;[0.1,1] & 0.0406 & 12.44 & 165.8 \\
-        & & 40 & & 2.9;[0.1,1] & 0.0381 & 3.34 & 225.3 \\
-        & & 60 & & 2.9;[0.1,1] & 0.0372 & 3.10 & 228.8 \\
-        & & 80 & & 2.9;[0.1,1] & 0.0365 & 2.92 & 232.6 \\
-        & & 80 & & 2.0;[0.1,1] & & \textbf{2.36} & 237.9 \\
-        sampling latent add noise with $t\sim U[0.75,1)$ & & 80 & & 2.0;[0.1,1] & & 3.26 & 224.9 \\
-        sampling latent add noise with $t=0.75$ & & 80 & & 2.0;[0.1,1] & & 14.20 & 152.8 \\
-        sampling latent with CFG branches $v_{1,1}/v_{1,0}$ & & 80 & & 2.0;[0.1,1] & & 4.13 & 219.0 \\
-        sampling latent with CFG branches $v_{1,1}/v_{0,1}$ & & 80 & & 2.0;[0.1,1] & & 2.43 & 230.3 \\
-        \bottomrule
-    \end{tabular}%
-    }
-\end{table}
-
-\begin{table}[t]
-    \centering
-    \small
-    \setlength{\tabcolsep}{3pt}
-    \caption{Stage 1: frozen RAE DDT-XL; Stage 2: Pixel JiT-B/16 using predicted conditions with fixed $t_{\mathrm{dino\_pixel}}=0.75$. Clean-image features are corrupted with a fixed time and passed once through the frozen predictor.}
     \label{tab:raev2xl_jitb_pred_fixed_0.75_results}
-    \resizebox{1.0\textwidth}{!}{%
-    \begin{tabular}{c c c c c c c c}
-        \toprule
-        Method & E\_D & E\_P & D\_euler100 & P\_heun50 & loss\_jit & FID $\downarrow$ & IS $\uparrow$ \\
-        \midrule
-        \multicolumn{8}{@{}l}{\textit{c = $t_{\mathrm{pixel}} + y + W_g z_{\mathrm{cond}}$ (single-step prediction with fixed $t_{\mathrm{dino\_pixel}}=0.75$)}} \\
-        \multirow{5}{*}{\textbf{stage1-dinov3l-k7-raev2-stage2-jitb-0.75-pred}}
-        & 80 & 20 & 1.0/1.78 & 2.9;[0.1,1] & 0.0431 & 14.92 & 148.5 \\
-        & & 40 & & 2.9;[0.1,1] & 0.0408 & 3.89 & 220.0 \\
-        & & 60 & & 2.9;[0.1,1] & 0.0399 & 3.51 & 226.8 \\
-        & & 80 & & 2.9;[0.1,1] & 0.0394 & 3.44 & 228.3 \\
-        & & 80 & & 2.0;[0.1,1] & & \textbf{2.55} & 235.1 \\
-        \bottomrule
-    \end{tabular}%
-    }
-\end{table}
-
-\begin{table}[t]
-    \centering
-    \small
-    \setlength{\tabcolsep}{3pt}
-    \caption{Stage 1: frozen RAE DDT-XL; Stage 2: Pixel JiT-B/16 using predicted conditions with $t_{\mathrm{dino\_pixel}}\sim U[0.5,1)$. Clean-image features are corrupted with a uniformly sampled time and passed once through the frozen predictor.}
     \label{tab:raev2xl_jitb_pred_uniform_0.5_1_results}
-    \resizebox{1.0\textwidth}{!}{%
-    \begin{tabular}{c c c c c c c c}
+    \begin{tabular}{@{}l l r r r r r@{}}
         \toprule
-        Method & E\_D & E\_P & D\_euler100 & P\_heun50 & loss\_jit & FID $\downarrow$ & IS $\uparrow$ \\
+        Method (train) & Sampling variant & Epoch & CFG & $L_{\mathrm{JiT}}$ & FID $\downarrow$ & IS $\uparrow$ \\
         \midrule
-        \multicolumn{8}{@{}l}{\textit{c = $t_{\mathrm{pixel}} + y + W_g z_{\mathrm{cond}}$ (single-step prediction with $t_{\mathrm{dino\_pixel}}\sim U[0.5,1)$)}} \\
-        \multirow{5}{*}{\textbf{stage1-dinov3l-k7-raev2-stage2-jitb-0.5-1-pred}}
-        & 80 & 20 & 1.0/1.78 & 2.9;[0.1,1] & 0.0435 & 15.06 & 148.5 \\
-        & & 40 & & 2.9;[0.1,1] & 0.0412 & 3.40 & 224.8 \\
-        & & 60 & & 2.9;[0.1,1] & 0.0405 & 3.14 & 229.1 \\
-        & & 80 & & 2.9;[0.1,1] & 0.0398 & 2.94 & 232.6 \\
-        & & 80 & & 2.0;[0.1,1] & & \textbf{2.35} & 238.2 \\
+        \multirow{9}{*}{\textbf{$t\sim U[0.75,1)$}} & \multirow{5}{*}{Standard} & 20 & 2.9 & 0.0406 & 12.44 & 165.8 \\
+         &  & 40 & 2.9 & 0.0381 & 3.34 & 225.3 \\
+         &  & 60 & 2.9 & 0.0372 & 3.10 & 228.8 \\
+         &  & 80 & 2.9 & 0.0365 & 2.92 & 232.6 \\
+         &  & 80 & 2.0 & -- & \textcolor{red}{\textbf{2.36}} & 237.9 \\
+         & Cache + noise $U[0.75,1)$ & 80 & 2.0 & -- & 3.26 & 224.9 \\
+         & Cache + noise $t=0.75$ & 80 & 2.0 & -- & 14.20 & 152.8 \\
+         & Cache, $v_{1,1}/v_{1,0}$ & 80 & 2.0 & -- & 4.13 & 219.0 \\
+         & Cache, $v_{1,1}/v_{0,1}$ & 80 & 2.0 & -- & 2.43 & 230.3 \\
+        \hline
+        \multirow{5}{*}{\textbf{$t=0.75$}} & \multirow{5}{*}{Standard} & 20 & 2.9 & 0.0431 & 14.92 & 148.5 \\
+         &  & 40 & 2.9 & 0.0408 & 3.89 & 220.0 \\
+         &  & 60 & 2.9 & 0.0399 & 3.51 & 226.8 \\
+         &  & 80 & 2.9 & 0.0394 & 3.44 & 228.3 \\
+         &  & 80 & 2.0 & -- & \textbf{2.55} & 235.1 \\
+        \hline
+        \multirow{5}{*}{\textbf{$t\sim U[0.5,1)$}} & \multirow{5}{*}{Standard} & 20 & 2.9 & 0.0435 & 15.06 & 148.5 \\
+         &  & 40 & 2.9 & 0.0412 & 3.40 & 224.8 \\
+         &  & 60 & 2.9 & 0.0405 & 3.14 & 229.1 \\
+         &  & 80 & 2.9 & 0.0398 & 2.94 & 232.6 \\
+         &  & 80 & 2.0 & -- & \textcolor{red}{\textbf{2.35}} & 238.2 \\
         \bottomrule
-    \end{tabular}%
-    }
+    \end{tabular}
 \end{table}
 
 \begin{table}[t]
     \centering
     \small
     \setlength{\tabcolsep}{3pt}
-    \caption{Stage 1: frozen RAE DDT-XL; Stage 2: Pixel JiT-B/16 using predicted conditions and patch AdaLN only on blocks 4, 5, 6 and 7 (zero-based). Training uses $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$ and a single prediction from the frozen predictor.}
+    \caption{Starting from uniform pred in Table~\ref{tab:raev2xl_jitb_pred_uniform_results}, grounding is restricted to \textbf{patch AdaLN in blocks 4--7} (zero-based). The dropout variant samples \textbf{independent masks} for $y$ and $g$ ($p=0.1$ each). The \textbf{gated variant} scales $W_g g_i$ by a sigmoid weight per image and block, computed from mean-pooled input patches.}
     \label{tab:raev2xl_jitb_select_layer_results}
-    \resizebox{1.0\textwidth}{!}{%
-    \begin{tabular}{c c c c c c c c}
-        \toprule
-        Method & E\_D & E\_P & D\_euler100 & P\_heun50 & loss\_jit & FID $\downarrow$ & IS $\uparrow$ \\
-        \midrule
-        \multicolumn{8}{@{}l}{\textit{c = $t_{\mathrm{pixel}} + y + W_g z_{\mathrm{cond}}$ (single-step prediction; grounding blocks 4, 5, 6, 7)}} \\
-        \multirow{5}{*}{\textbf{stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-pred-4567}}
-        & 80 & 20 & 1.0/1.78 & 2.9;[0.1,1] & 0.0415 & 15.32 & 155.3 \\
-        & & 40 & & 2.9;[0.1,1] & 0.0390 & 3.22 & 226.5 \\
-        & & 60 & & 2.9;[0.1,1] & 0.0381 & 2.85 & 231.3 \\
-        & & 80 & & 2.9;[0.1,1] & 0.0374 & 2.75 & 233.4 \\
-        & & 80 & & 2.0;[0.1,1] & & \textbf{2.31} & 237.1 \\
-        \bottomrule
-    \end{tabular}%
-    }
-\end{table}
-
-\begin{table}[t]
-    \centering
-    \small
-    \setlength{\tabcolsep}{3pt}
-    \caption{Stage 1: frozen RAE DDT-XL; Stage 2: Pixel JiT-B/16 using patch AdaLN on blocks 4, 5, 6 and 7 (zero-based) with \textbf{independent} label and grounding dropout ($p=0.1$). Training uses a single prediction with $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$.}
     \label{tab:raev2xl_jitb_select_layer_inddrop_results}
-    \resizebox{1.0\textwidth}{!}{%
-    \begin{tabular}{c c c c c c c c}
+    \label{tab:raev2xl_jitb_select_layer_patch_gate_inddrop_results}
+    \begin{tabular}{@{}l r r r r r@{}}
         \toprule
-        Method & E\_D & E\_P & D\_euler100 & P\_heun50 & loss\_jit & FID $\downarrow$ & IS $\uparrow$ \\
+        Method & Pixel epoch & CFG & $L_{\mathrm{JiT}}$ & FID $\downarrow$ & IS $\uparrow$ \\
         \midrule
-        \multicolumn{8}{@{}l}{\textit{c = $t_{\mathrm{pixel}} + y + W_g z_{\mathrm{cond}}$ (single-step prediction; grounding blocks 4, 5, 6, 7; independent dropout)}} \\
-        \multirow{4}{*}{\textbf{stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-pred-4567-inddrop}}
-        & 80 & 20 & 1.0/1.78 & 2.0;[0.1,1] & 0.0416 & 16.49 & 143.1 \\
-        & & 40 & & 2.0;[0.1,1] & 0.0390 & 3.15 & 224.2 \\
-        & & 60 & & 2.0;[0.1,1] & 0.0380 & 2.38 & 235.8 \\
-        & & 80 & & 2.0;[0.1,1] & 0.0374 & \textbf{2.28} & 236.5 \\
+        \multirow{5}{*}{\textbf{AdaLN 4--7}} & 20 & 2.9 & 0.0415 & 15.32 & 155.3 \\
+         & 40 & 2.9 & 0.0390 & 3.22 & 226.5 \\
+         & 60 & 2.9 & 0.0381 & 2.85 & 231.3 \\
+         & 80 & 2.9 & 0.0374 & 2.75 & 233.4 \\
+         & 80 & 2.0 & -- & \textbf{2.31} & 237.1 \\
+        \hline
+        \multirow{4}{*}{\shortstack[l]{\textbf{AdaLN 4--7}\\\textbf{Independent $y,g$ drop}}} & 20 & 2.0 & 0.0416 & 16.49 & 143.1 \\
+         & 40 & 2.0 & 0.0390 & 3.15 & 224.2 \\
+         & 60 & 2.0 & 0.0380 & 2.38 & 235.8 \\
+         & 80 & 2.0 & 0.0374 & \textbf{2.28} & 236.5 \\
+        \hline
+        \multirow{4}{*}{\shortstack[l]{\textbf{AdaLN 4--7}\\\textbf{Independent $y,g$ drop}\\\textbf{+ layer gate}}} & 20 & 2.0 & 0.0416 & 15.39 & 146.3 \\
+         & 40 & 2.0 & 0.0389 & 3.26 & 223.9 \\
+         & 60 & 2.0 & 0.0378 & 2.42 & 235.8 \\
+         & 80 & 2.0 & 0.0372 & \textcolor{red}{\textbf{2.23}} & 236.8 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{table}[t]
+    \centering
+    \small
+    \setlength{\tabcolsep}{3pt}
+    \caption{With the patch gates from Table~\ref{tab:raev2xl_jitb_select_layer_results}, IG-pred adds \textbf{training-time IG} (1.78 on $1-t\in[0.1,1]$) to the DDT prediction from $t=t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$. With \textbf{$g$-only conditioning}, labels enter the DDT alone and Pixel CFG uses $v_{0,1}/v_{0,0}$. The other variants use independent dropout of $y$ and $g$ and default to $v_{1,1}/v_{0,0}$. GD uses \textbf{clean-image grounding} at training and sampling. Scores use 50K samples, with a separate IS estimator for FD rows.}
+    \label{tab:raev2xl_jitb_patch_gate_grounding_only_results}
+    \label{tab:raev2xl_jitb_patch_gate_ig_pred_inddrop_results}
+    \label{tab:raev2xl_jitb_patch_gate_gd_results}
+    \begin{tabular}{@{}l l r r r r r r@{}}
+        \toprule
+        Method & Evaluation & Epoch & CFG & $L_{\mathrm{JiT}}$ & FID $\downarrow$ & IS $\uparrow$ & FDR6 $\downarrow$ \\
+        \midrule
+        \multirow{5}{*}{\shortstack[l]{\textbf{Pred}\\\textbf{$g$ only}}} & \multirow{4}{*}{Online} & 20 & 2.0 & 0.0417 & 15.92 & 146.9 & -- \\
+         &  & 40 & 2.0 & 0.0390 & 3.27 & 224.4 & -- \\
+         &  & 60 & 2.0 & 0.0381 & 2.51 & 233.1 & -- \\
+         &  & 80 & 2.0 & 0.0374 & \textbf{2.25} & 237.8 & -- \\
+         & Offline (FD) & 80 & 1.5 & -- & 2.18 & 237.4 & -- \\
+        \hline
+        \multirow{5}{*}{\shortstack[l]{\textbf{IG-pred4-7}\\\textbf{$y$ and $g$}}} & \multirow{4}{*}{Online} & 20 & 2.0 & 0.0419 & 15.17 & 147.7 & -- \\
+         &  & 40 & 2.0 & 0.0392 & 3.18 & 226.3 & -- \\
+         &  & 60 & 2.0 & 0.0381 & 2.36 & 237.5 & -- \\
+         &  & 80 & 2.0 & 0.0375 & 2.19 & 238.4 & -- \\
+         & Offline (FD) & 80 & 1.5 & -- & \textcolor{red}{\textbf{2.10}} & 238.8 & 6.14 \\
+        \hline
+        \multirow{9}{*}{\shortstack[l]{\textbf{GD (clean)}\\\textbf{$y$ and $g$}}} & \multirow{4}{*}{Online, val} & 20 & 2.0 & 0.0390 & 15.73 & 133.9 & -- \\
+         &  & 40 & 2.0 & 0.0362 & 30.06 & 192.5 & -- \\
+         &  & 60 & 2.0 & 0.0352 & 29.98 & 195.2 & -- \\
+         &  & 80 & 2.0 & 0.0345 & 30.14 & 196.5 & -- \\
+         & \multirow{3}{*}{Offline, val} & 80 & 1.0 & -- & 3.16 & 202.4 & -- \\
+         &  & 80 & 1.5 & -- & \textbf{2.80} & 210.3 & -- \\
+         &  & 80 & 1.6 & -- & 2.84 & 210.4 & -- \\
+         & Offline val, $v_{1,1}/v_{0,1}$ & 80 & 1.5 & -- & 3.13 & 203.0 & -- \\
+         & Offline, train & 80 & 1.5 & -- & \textbf{1.76} & 285.7 & -- \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{table}[t]
+    \centering
+    \small
+    \setlength{\tabcolsep}{3pt}
+    \caption{\textbf{REPA on the JiT-B/16 IG-pred baseline} from Table~\ref{tab:raev2xl_jitb_patch_gate_ig_pred_inddrop_results}. REPA aligns the output of the eighth block to a frozen teacher with weight 0.5. The DINOv3-L/16 teacher supplies final-layer patch tokens.}
+    \label{tab:raev2xl_jitb_patch_gate_ig_pred_inddrop_repa_results}
+    \label{tab:jitb_ig_pred_repa_dinov3l}
+    \resizebox{\linewidth}{!}{%
+    \begin{tabular}{@{}l l r r r r r r r@{}}
+        \toprule
+        Method & Evaluation & Epoch & CFG & $L_{\mathrm{JiT}}$ & $L_{\mathrm{cos}}$ & FID $\downarrow$ & IS $\uparrow$ & FDR6 $\downarrow$ \\
+        \midrule
+        \multirow{5}{*}{\textbf{IG-pred4-7-gdinov3l-k7}} & \multirow{4}{*}{Online} & 20 & 2.0 & 0.0419 & -- & 15.17 & 147.7 & -- \\
+         & & 40 & 2.0 & 0.0392 & -- & 3.18 & 226.3 & -- \\
+         & & 60 & 2.0 & 0.0381 & -- & 2.36 & 237.5 & -- \\
+         & & 80 & 2.0 & 0.0375 & -- & 2.19 & 238.4 & -- \\
+         & Offline (FD) & 80 & 1.5 & -- & -- & \textcolor{red}{\textbf{2.10}} & 238.8 & 6.14 \\
+        \hline
+        \multirow{4}{*}{\textbf{IG-pred4-7-gdinov3l-k7+REPAdinov2b}} & \multirow{4}{*}{Online} & 20 & 2.0 & 0.0475 & 0.1777 & 20.89 & 135.2 & -- \\
+         & & 40 & 2.0 & 0.0448 & 0.1619 & 5.25 & 206.0 & -- \\
+         & & 60 & 2.0 & 0.0437 & 0.1552 & 4.08 & 215.6 & -- \\
+         & & 80 & 2.0 & 0.0431 & 0.1507 & \textbf{3.77} & 216.3 & -- \\
+        \hline
+        \multirow{4}{*}{\textbf{IG-pred4-7-gdinov3l-k7+REPAdinov3l}} & \multirow{4}{*}{Online} & 20 & 2.0 & 0.0467 & 0.0895 & 24.02 & 115.1 & -- \\
+         & & 40 & 2.0 & 0.0439 & 0.0811 & 5.40 & 204.7 & -- \\
+         & & 60 & 2.0 & 0.0427 & 0.0778 & 4.09 & 216.1 & -- \\
+         & & 80 & 2.0 & 0.0421 & 0.0757 & \textbf{3.70} & 218.1 & -- \\
         \bottomrule
     \end{tabular}%
     }
@@ -363,124 +346,7 @@
     \centering
     \small
     \setlength{\tabcolsep}{3pt}
-    \caption{Frozen RAE DDT-XL supplies single-step grounding predictions at $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$. In Pixel JiT-B/16 blocks $\ell\in\{4,5,6,7\}$ (zero-based), a two-layer MLP with a sigmoid output maps the mean of the 256 input image patches to a per-sample scalar $a_\ell$. This gate scales the projected grounding token $g_i$ for each patch $i$. Label and grounding dropout are independent ($p=0.1$ each).}
-    \label{tab:raev2xl_jitb_select_layer_patch_gate_inddrop_results}
-    \resizebox{1.0\textwidth}{!}{
-    \begin{tabular}{c c c c c c c c}
-        \toprule
-        Method & E\_D & E\_P & D\_euler100 & P\_heun50 & loss\_jit & FID $\downarrow$ & IS $\uparrow$ \\
-        \midrule
-        \multicolumn{8}{@{}l}{$c_{\ell,i}=E_t(t_{\mathrm{pixel}})+E_y(y)+a_\ell\,\mathrm{Proj}(g_i)$ \quad \textit{(grounded image patches in selected blocks)}} \\
-        \multirow{4}{*}{\textbf{stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-pred-4567-patch-gate-inddrop}}
-        & 80 & 20 & 1.0/1.78 & 2.0;[0.1,1] & 0.0416 & 15.39 & 146.3 \\
-        & & 40 & & 2.0;[0.1,1] & 0.0389 & 3.26 & 223.9 \\
-        & & 60 & & 2.0;[0.1,1] & 0.0378 & 2.42 & 235.8 \\
-        & & 80 & & 2.0;[0.1,1] & 0.0372 & \textbf{2.23} & 236.8 \\
-        \bottomrule
-    \end{tabular}
-    }
-\end{table}
-
-\begin{table}[t]
-    \centering
-    \small
-    \setlength{\tabcolsep}{3pt}
-    \caption{Grounding-only Pixel JiT-B/16. Only the frozen RAE DDT-XL receives the class label $y$. Pixel JiT removes the class embedding from both AdaLN and the 32 context tokens, which start from learned vectors shared across samples. In blocks $\ell\in\{4,5,6,7\}$ (zero-based), a two-layer MLP with a sigmoid output maps the mean of the 256 input image patches to a per-sample gate $a_\ell$. Training uses single-step grounding predictions at $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$ and drops grounding with probability $0.1$. Pixel CFG uses $v_{0,1}$ as the positive branch and $v_{0,0}$ as the reference.}
-    \label{tab:raev2xl_jitb_patch_gate_grounding_only_results}
-    \resizebox{1.0\textwidth}{!}{%
-    \begin{tabular}{c c c c c c c c}
-        \toprule
-        Method & E\_D & E\_P & D\_euler100 & P\_heun50 & loss\_jit & FID $\downarrow$ & IS $\uparrow$ \\
-        \midrule
-        \multicolumn{8}{@{}l}{$c_{\ell,i}=E_t(t_{\mathrm{pixel}})+a_\ell\,\mathrm{Proj}(g_i)$ \quad \textit{(grounded image patch $i$ in selected block $\ell$)}} \\
-        \multicolumn{8}{@{}l}{$c=E_t(t_{\mathrm{pixel}})$ \quad \textit{(context tokens, other blocks, final layer, or when grounding is dropped)}} \\
-        \multirow{4}{*}{\textbf{stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-pred-4567-patch-gate-grounding-only}}
-        & 80 & 20 & 1.0/1.78 & 2.0;[0.1,1] & 0.0417 & 15.92 & 146.9 \\
-        & & 40 & & 2.0;[0.1,1] & 0.0390 & 3.27 & 224.4 \\
-        & & 60 & & 2.0;[0.1,1] & 0.0381 & 2.51 & 233.1 \\
-        & & 80 & & 2.0;[0.1,1] & 0.0374 & \textbf{2.25} & 237.8 \\
-        \bottomrule
-    \end{tabular}
-    }
-\end{table}
-
-\begin{table}[t]
-    \centering
-    \small
-    \setlength{\tabcolsep}{3pt}
-    \caption{Stage 1: frozen RAE DDT-XL; Stage 2: Pixel JiT-B/16 using pooled-patch gates on blocks 4, 5, 6 and 7 (zero-based) with independent label and grounding dropout ($p=0.1$). Training uses an interval-guided single-step condition prediction (RAEv2 IG $1.78$, interval $[0.1,1]$) with $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$.}
-    \label{tab:raev2xl_jitb_patch_gate_ig_pred_inddrop_results}
-    \resizebox{1.0\textwidth}{!}{
-    \begin{tabular}{c c c c c c c c c}
-        \toprule
-        Method & E\_D & E\_P & D\_euler100 & P\_heun50 & loss\_jit & FID $\downarrow$ & IS $\uparrow$ & FDR6 $\downarrow$ \\
-        \midrule
-        \multicolumn{9}{@{}l}{$c_{\ell,i}=E_t(t_{\mathrm{pixel}})+E_y(y)+a_\ell\,\mathrm{Proj}(g_i)$ \quad \textit{($g_i$ from interval-guided prediction)}} \\
-        \multirow{4}{*}{\textbf{stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-ig-pred-4567-patch-gate-inddrop}}
-        & 80 & 20 & 1.0/1.78 & 2.0;[0.1,1] & 0.0419 & 15.17 & 147.7 & -- \\
-        & & 40 & & 2.0;[0.1,1] & 0.0392 & 3.18 & 226.3 & -- \\
-        & & 60 & & 2.0;[0.1,1] & 0.0381 & 2.36 & 237.5 & -- \\
-        & & 80 & & 2.0;[0.1,1] & 0.0375 & \textbf{2.19} & 238.4 & -- \\
-        \multicolumn{9}{@{}l}{\textit{Offline 50k evaluation with fd-evaluator (offline IS differs from online IS)}} \\
-        & & 80 & 1.0/1.78 & 2.0;[0.1,1] & & 2.17 & 240.2 & 6.47 \\
-        \bottomrule
-    \end{tabular}
-    }
-\end{table}
-
-\begin{table}[t]
-    \centering
-    \small
-    \setlength{\tabcolsep}{3pt}
-    \caption{Ground-truth clean-image grounding with Pixel JiT-B/16, pooled-patch gates on blocks 4, 5, 6 and 7 (zero-based), and independent label and grounding dropout ($p=0.1$). DDT sampling is bypassed: training and evaluation use RAEv2-normalized DINOv3-L k=7 features from real validation images with $t_{\mathrm{dino\_pixel}}=1$.}
-    \label{tab:raev2xl_jitb_patch_gate_gd_results}
-    \resizebox{1.0\textwidth}{!}{
-    \begin{tabular}{c c c c c c c c}
-        \toprule
-        Method & E\_D & E\_P & D\_euler100 & P\_heun50 & loss\_jit & FID $\downarrow$ & IS $\uparrow$ \\
-        \midrule
-        \multicolumn{8}{@{}l}{$c_{\ell,i}=E_t(t_{\mathrm{pixel}})+E_y(y)+a_\ell\,\mathrm{Proj}(g_i)$ \quad \textit{($g_i$ from clean validation images; DDT bypassed)}} \\
-        \multirow{4}{*}{\textbf{stage1-dinov3l-k7-raev2-stage2-jitb-clean-4567-patch-gate-gd}}
-        & -- & 20 & -- & 2.0;[0.1,1] & 0.0390 & 15.73 & 133.9 \\
-        & & 40 & & 2.0;[0.1,1] & 0.0362 & 30.06 & 192.5 \\
-        & & 60 & & 2.0;[0.1,1] & 0.0352 & 29.98 & 195.2 \\
-        & & 80 & & 2.0;[0.1,1] & 0.0345 & 30.14 & 196.5 \\
-        \multicolumn{8}{@{}l}{\textit{Offline 50k sampling with clean validation grounding}} \\
-        & & 80 & -- & 1.0;[0.1,1] & & 3.16 & 202.4 \\
-        & & 80 & -- & 1.5;[0.1,1] & & \textbf{2.80} & 210.3 \\
-        & & 80 & -- & 1.6;[0.1,1] & & 2.84 & 210.4 \\
-        \bottomrule
-    \end{tabular}
-    }
-\end{table}
-
-\begin{table}[t]
-    \centering
-    \small
-    \setlength{\tabcolsep}{3pt}
-    \caption{Stage 1: frozen RAE DDT-XL; Stage 2: Pixel JiT-B/16 using pooled-patch gates on blocks 4, 5, 6 and 7 (zero-based), independent label and grounding dropout ($p=0.1$), and DINOv2-B/14 REPA at block 8. Training uses interval-guided single-step predictions with $t_{\mathrm{dino\_pixel}}\sim U[0.75,1)$ and $\mathcal{L}=\mathcal{L}_{\mathrm{jit}}+0.5\mathcal{L}_{\mathrm{cos}}$.}
-    \label{tab:raev2xl_jitb_patch_gate_ig_pred_inddrop_repa_results}
-    \resizebox{1.0\textwidth}{!}{
-    \begin{tabular}{c c c c c c c c c}
-        \toprule
-        Method & E\_D & E\_P & D\_euler100 & P\_heun50 & loss\_jit & cos\_loss & FID $\downarrow$ & IS $\uparrow$ \\
-        \midrule
-        \multicolumn{9}{@{}l}{$c_{\ell,i}=E_t(t_{\mathrm{pixel}})+E_y(y)+a_\ell\,\mathrm{Proj}(g_i)$ \quad \textit{($g_i$ from interval-guided prediction; REPA block 8)}} \\
-        \multirow{4}{*}{\textbf{stage1-dinov3l-k7-raev2-stage2-jitb-0.75-1-ig-pred-4567-patch-gate-inddrop-repa}}
-        & 80 & 20 & 1.0/1.78 & 2.0;[0.1,1] & 0.0475 & 0.1777 & 20.89 & 135.2 \\
-        & & 40 & & 2.0;[0.1,1] & 0.0448 & 0.1619 & 5.25 & 206.0 \\
-        & & 60 & & 2.0;[0.1,1] & 0.0437 & 0.1552 & 4.08 & 215.6 \\
-        & & 80 & & 2.0;[0.1,1] & 0.0431 & 0.1507 & \textbf{3.77} & 216.3 \\
-        \bottomrule
-    \end{tabular}
-    }
-\end{table}
-
-\begin{table}[t]
-    \centering
-    \small
-    \setlength{\tabcolsep}{3pt}
-    \caption{Stage 1: frozen RAE DDT-XL; Stage 2: PixelDiT2-H/16 using clean normalized DINOv3-L k=7 features and REPA. The training objective is $\mathcal{L}=\mathcal{L}_{\mathrm{fm}}+0.5\mathcal{L}_{\mathrm{cos}}$. Label dropout retains grounding, so training covers $v_{1,1}$ and $v_{0,1}$. The first five rows use Pixel CFG $v_{1,1}/v_{0,0}$ (positive/reference). Dashes at E80 indicate that online sampling was interrupted.}
+    \caption{\textbf{PixelDiT2-H/16} with \textbf{clean DINOv3-L $k{=}7$ grounding} and REPA at weight 0.5. Dropping the label retains grounding. Pixel CFG defaults to $v_{1,1}/v_{0,0}$.}
     \label{tab:raev2_dinov3l_k7_pixeldit2_h_results}
     \resizebox{1.0\textwidth}{!}{
     \begin{tabular}{c c c c c c c c c}
@@ -492,8 +358,7 @@
         & 80 & 20 & 1.0/1.78 & 2.4;[0.125,0.9] & 0.0293 & 0.0960 & 10.61 & 162.4 \\
         & & 40 & & 2.4;[0.125,0.9] & 0.0269 & 0.0751 & 6.94 & 183.6 \\
         & & 60 & & 2.4;[0.125,0.9] & 0.0260 & 0.0677 & 5.52 & 197.3 \\
-        & & 80 & & 2.4;[0.125,0.9] & 0.0253 & 0.0635 & -- & -- \\
-        & & 80 & & 2.0;[0.125,0.9] & & & 3.80 & 213.9 \\
+        & & 80 & & 2.0;[0.125,0.9] & 0.0253 & 0.0635 & 3.80 & 213.9 \\
         sampling with CFG branches $v_{1,1}/v_{0,1}$ & & 60 & & 2.4;[0.125,0.9] & & & \textbf{1.82} & 240.4 \\
         sampling with CFG branches $v_{1,1}/v_{0,1}$ & & 80 & & 2.4;[0.125,0.9] & & & \textbf{1.73} & 242.3 \\
         \bottomrule
@@ -503,23 +368,183 @@
 
 \begin{table}[t]
     \centering
-    \caption{Reproduced pretrained RAEv2 DDT-XL generation on ImageNet $256\times256$ using 50,000 samples and offline fd-evaluator. E0 uses Euler-100 with CFG 1.0 and IG 1.78. E1 uses one direct x-prediction at $t=1$ with CFG 1.0 and IG 1.0.}
-    \label{tab:raev2_pretrained_nfe_results}
-    \begin{tabular}{c c c c}
+    \small
+    \caption{PixelDiT2-H/16 uses IG-pred and independent dropout from Table~\ref{tab:raev2xl_jitb_patch_gate_ig_pred_inddrop_results}. Gated grounding enters \textbf{before, after, or on both sides of the REPA alignment point}. REPA aligns the output of block 7 (zero-based) to DINOv2-B/14 with weight 0.5. \texttt{+final} includes the final AdaLN. $S_D$ reports CFG/IG scales and the IG interval. E80 uses offline FD evaluation and later epochs use online evaluation.}
+    \label{tab:pixeldit2h_ig_pred_repa_ablation}
+    \setlength{\tabcolsep}{3pt}
+    \resizebox{\linewidth}{!}{%
+    \begin{tabular}{@{}l r c c r r r r r@{}}
         \toprule
-        Method & FID $\downarrow$ & IS $\uparrow$ & FDR6 $\downarrow$ \\
+        Method & E\_P & $S_D$ & $S_P$ & fm\_loss & cos\_loss & FID $\downarrow$ & IS $\uparrow$ & FDR6 $\downarrow$ \\
         \midrule
-        \textbf{E0} & \textbf{1.02} & 260.3 & \textbf{2.13} \\
-        \textbf{E1} & 283.84 & 1.5 & 259.98 \\
+        % Each E80 block shows the lowest measured FID and its two adjacent CFG scales.
+        % Center each block on the unrounded FID minimum. Leave pending scores blank.
+        % \multirow{3}{*}{\textbf{IG-pred4-7-gdinov3l-k7}} & 20 & Euler-100, 1.0/1.78 $[0.1,1]$ & Heun-50, 2.0 $[0.1,1]$ & 0.0352 & -- & 7.149 & 203.0 & -- \\
+        % & 40 & & & 0.0332 & -- & 2.051 & 245.2 & -- \\
+        % & 60 & & & 0.0324 & -- & 1.546 & 255.7 & -- \\
+        \multirow{3}{*}{\textbf{IG-pred4-7-gdinov3l-k7}} & \multirow{3}{*}{80} & \multirow{3}{*}{Euler-100, 1.0/1.78 $[0.1,1]$} & Heun-50, 1.5 $[0.1,1]$ & \multirow{3}{*}{0.0318} & \multirow{3}{*}{--} & 1.390 & 253.3 & 3.67 \\
+         & & & Heun-50, 1.6 $[0.1,1]$ & & & 1.385 & 254.5 & 3.63 \\
+         & & & Heun-50, 1.7 $[0.1,1]$ & & & 1.390 & 255.3 & 3.62 \\
+        \hdashline
+        % \multirow{3}{*}{\textbf{+REPAdinov2b}} & 20 & & & 0.0383 & 0.1439 & 6.790 & 190.9 & -- \\
+        % & 40 & & & 0.0362 & 0.1256 & 2.373 & 237.0 & -- \\
+        % & 60 & & & 0.0353 & 0.1155 & 1.805 & 248.1 & -- \\
+        \multirow{3}{*}{\textbf{+REPAdinov2b}} & \multirow{3}{*}{80} & & Heun-50, 1.3 $[0.1,1]$ & \multirow{3}{*}{0.0347} & \multirow{3}{*}{0.1107} & & & \\
+         & & & Heun-50, 1.4 $[0.1,1]$ & & & 1.535 & 247.2 & 4.18 \\
+         & & & Heun-50, 1.5 $[0.1,1]$ & & & 1.536 & 248.2 & 4.18 \\
+        % & & & Heun-50, 1.6 $[0.1,1]$ & & & 1.545 & 249.0 & 4.21 \\
+        \hline
+        % \multirow{3}{*}{\textbf{IG-pred12-19-gdinov3l-k7}} & 20 & Euler-100, 1.0/1.78 $[0.1,1]$ & Heun-50, 2.0 $[0.1,1]$ & 0.0361 & -- & 8.228 & 184.6 & -- \\
+        % & 40 & & & 0.0341 & -- & 2.008 & 248.0 & -- \\
+        % & 60 & & & 0.0334 & -- & 1.514 & 256.1 & -- \\
+        % & 80 & & Heun-50, 2.0 $[0.1,1]$ & 0.0327 & -- & 1.430 & \textcolor{red}{\textbf{259.6}} & -- \\
+        \multirow{4}{*}{\textbf{IG-pred12-19-gdinov3l-k7}} & \multirow{4}{*}{80} & \multirow{3}{*}{Euler-100, 1.0/1.78 $[0.1,1]$} & Heun-50, 1.5 $[0.1,1]$ & \multirow{4}{*}{0.0327} & \multirow{4}{*}{--} & 1.363 & 254.5 & 3.71 \\
+         & & & Heun-50, 1.6 $[0.1,1]$ & & & 1.361 & 255.4 & 3.68 \\
+         & & & Heun-50, 1.7 $[0.1,1]$ & & & 1.366 & 256.1 & 3.67 \\
+         & & Euler-50, 1.0/1.78 $[0.1,1]$ & Heun-25, 2.0 $[0.1,1]$ & & & 1.571 & 256.2 & 3.42 \\
+        % & 120 & Euler-100, 1.0/1.78 $[0.1,1]$ & Heun-50, 2.0 $[0.1,1]$ & 0.0323 & -- & 1.439 & 262.1 & -- \\
+        % & 140 & & & 0.0320 & -- & 1.458 & 262.5 & -- \\
+        % & 160 & & & & & & & \\
+        \hdashline
+        % \multirow{3}{*}{\textbf{+REPAdinov2b}} & 20 & & & 0.0361 & 0.3567 & 12.250 & 156.3 & -- \\
+        % & 40 & & & 0.0342 & 0.3290 & 2.524 & 239.7 & -- \\
+        % & 60 & & & 0.0334 & 0.3153 & 1.785 & 252.4 & -- \\
+        \multirow{3}{*}{\textbf{+REPAdinov2b}} & \multirow{3}{*}{80} & & Heun-50, 1.4 $[0.1,1]$ & \multirow{3}{*}{0.0331} & \multirow{3}{*}{0.3062} & 1.489 & 249.9 & 3.86 \\
+         & & & Heun-50, 1.5 $[0.1,1]$ & & & 1.485 & 251.1 & 3.83 \\
+         & & & Heun-50, 1.6 $[0.1,1]$ & & & 1.493 & 252.0 & 3.83 \\
+        % & & & Heun-50, 1.7 $[0.1,1]$ & & & 1.508 & 252.8 & 3.84 \\
+        \hline
+        % \multirow{4}{*}{\textbf{IG-pred0-31+final-gdinov3l-k7}} & 20 & Euler-100, 1.0/1.78 $[0.1,1]$ & Heun-50, 2.0 $[0.1,1]$ & 0.0358 & -- & 7.326 & 181.1 & -- \\
+        % & 40 & & & 0.0337 & -- & 2.045 & 244.3 & -- \\
+        % & 60 & & & 0.0329 & -- & 1.481 & 257.2 & -- \\
+        % & 80 & & & 0.0322 & -- & \textcolor{red}{\textbf{1.438}} & \textcolor{red}{\textbf{260.6}} & -- \\
+        \multirow{3}{*}{\textbf{IG-pred0-31+final-gdinov3l-k7}} & \multirow{3}{*}{80} & \multirow{3}{*}{Euler-100, 1.0/1.78 $[0.1,1]$} & Heun-50, 1.4 $[0.1,1]$ & \multirow{3}{*}{0.0322} & \multirow{3}{*}{--} & & & \\
+         & & & Heun-50, 1.5 $[0.1,1]$ & & & \textcolor{red}{\textbf{1.352}} & 255.2 & 3.34 \\
+         & & & Heun-50, 1.6 $[0.1,1]$ & & & 1.352 & 256.2 & \textcolor{red}{\textbf{3.30}} \\
+        \hdashline
+        % \multirow{4}{*}{\textbf{+REPAdinov2b}} & 20 & & & 0.0363 & 0.1361 & 4.588 & 209.4 & -- \\
+        % & 40 & & & 0.0343 & 0.1146 & 1.976 & 246.0 & -- \\
+        % & 60 & & & 0.0335 & 0.1059 & 1.621 & 253.3 & -- \\
+        % & 80 & & & 0.0330 & 0.1011 & 1.544 & 255.4 & -- \\
+        \multirow{3}{*}{\textbf{+REPAdinov2b}} & \multirow{3}{*}{80} & & Heun-50, 1.4 $[0.1,1]$ & \multirow{3}{*}{0.0330} & \multirow{3}{*}{0.1011} & & & \\
+         & & & Heun-50, 1.5 $[0.1,1]$ & & & 1.466 & 250.7 & 3.80 \\
+         & & & Heun-50, 1.6 $[0.1,1]$ & & & 1.469 & 251.5 & 3.79 \\
         \bottomrule
-    \end{tabular}
+    \end{tabular}%
+    }
 \end{table}
 
 \begin{table}[t]
     \centering
     \small
     \setlength{\tabcolsep}{3pt}
-    \caption{Cached-reconstruction Pixel JiT results. Stage 2 uses 25-step Heun-reconstructed DINO patch tokens with DINO CFG 1.0 for offline cache generation and DINO CFG 2.0 for free sampling. $E_d$ and $E_p$ denote DinoDiT and Pixel JiT training epochs, respectively. $t_{\mathrm{dino\_pixel}}=1$ for cached conditions.}
+    \caption{RAEv2 DDT-XL before and after \textbf{image-space FD-SIM post-training} on ImageNet $256\times256$. E0 uses Euler sampling. E1 and E2 use direct $x$-prediction at $t=1$. E2 trains with IG 1.78, global batch 1024, and seed 1. Its 25K and 50K steps correspond to 20 and 40 epochs. The IG column reports sampling IG, and $\beta$ is the EMA decay for SigLIP2, Inception, and MAE feature statistics. Offline scores use 50K samples at CFG 1.0.}
+    \label{tab:raev2_pretrained_nfe_results}
+    \begin{tabular}{@{}l r c r r c r r r@{}}
+        \toprule
+        Setting & NFE & IG & Steps & \shortstack{Peak LR\\$(10^{-6})$} & $\beta$ & FID $\downarrow$ & IS $\uparrow$ & FDR6 $\downarrow$ \\
+        \midrule
+        \multicolumn{9}{@{}l}{\textit{Pretrained DDT-XL}} \\
+        \textbf{E0} & 100 & 1.78 & 0 & -- & -- & \textbf{1.02} & 260.3 & \textbf{2.13} \\
+        \textbf{E1} & 1 & 1.0 & 0 & -- & -- & 283.84 & 1.5 & 259.98 \\
+        % \midrule
+        % \multicolumn{9}{@{}l}{\textit{Local image-space FD-SIM post-training}} \\
+        % Base            & 1 & 1.0  & 3K  & 10 & 0.999 & 23.08 & 370.54 & 23.27 \\
+        % Base            & 1 & 1.0  & 5K  & 10 & 0.999 & 13.40 & 365.55 & 14.13 \\
+        % Base (resumed)  & 1 & 1.0  & 10K & 10 & 0.999 & \textbf{8.82} & \textbf{388.05} & \textbf{9.69} \\
+        % Internal guidance & 1 & 1.78 & 5K & 10 & 0.999 & 15.32 & 333.83 & 16.69 \\
+        % \addlinespace
+        % \multicolumn{9}{@{}l}{\textit{Local FD-SIM learning-rate and EMA sweep}} \\
+        % LR sweep        & 1 & 1.0  & 5K &  5 & 0.999 &  9.14 & 375.30 & 10.96 \\
+        % LR sweep        & 1 & 1.0  & 5K & 20 & 0.999 & 15.39 & 304.95 & 18.46 \\
+        % EMA sweep       & 1 & 1.0  & 5K & 10 & 0.998 &  9.99 & 372.57 & 11.80 \\
+        \hline
+        \multirow{4}{*}{\textbf{E2}} & 1 & 1.78 & 25K & 1 & 0.999 & 3.65 & 316.82 & 6.14 \\
+        \hdashline
+         & 1 & 1.0  & 50K & 1 & 0.999 & 4.72 & 280.87 & 9.66 \\
+         & 1 & 1.5  & 50K & 1 & 0.999 & 3.48 & 308.80 & 4.97 \\
+         & 1 & 1.78 & 50K & 1 & 0.999 & 3.93 & 299.15 & 5.08 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+% Drift-RAEv2/outputs: use the unprojected 1-NFE decoder path throughout.
+% (a) online/step-*/ig1/metrics.json. The 2K baseline and 200-step spatial
+%     rows include FDR6 from the matching seed-0 raw and IG 1.0 replays.
+% (b) archive/02-spatial-w0.01/eval/native-ig-10k-and-50k/summary.json
+%     and study-20261216-gpu2/results_50k.json.
+\begin{table}[t]
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{8.7pt}
+    \caption{\textbf{Drift-RAEv2 post-training} on ImageNet $256\times256$. We use one DDT-XL forward pass (1 NFE) and the pretrained RAEv2 decoder. Steps are cumulative. IG denotes sampling guidance.}
+    \label{tab:drift_raev2_post_training}
+    \smallskip
+    \begin{tabular}{@{}l l r r r r r r@{}}
+        \toprule
+        Method & Noise & $\lambda_T$ & Steps & IG & FID $\downarrow$ & IS $\uparrow$ & FDR6 $\downarrow$ \\
+        \midrule
+        \multicolumn{8}{@{}l}{\textit{(a) Validation on 10K images, seed 0, fixed IG 1.0}} \\
+        Drift only     & --     & --   & 1K  & 1.0 & 37.970 &  54.13 & -- \\
+                       &        &      & 2K  & 1.0 & 39.043 &  59.14 & 40.384 \\
+        Spatial        & --     & --   & 200 & 1.0 &  6.758 & 171.93 & 12.101 \\
+                       &        &      & 400 & 1.0 &  6.922 & 143.38 & -- \\
+                       &        &      & 1K  & 1.0 & 11.053 & 113.36 & 14.837 \\
+        Laplace score  & --     & --   & 400 & 1.0 & 13.468 &  97.50 & -- \\
+        \hdashline
+        Teacher (00)   & Fresh  & 0.05 & 1K  & 1.0 &  7.777 & 140.80 & 11.340 \\
+        Teacher (01)   & Fresh  & 0.01 & 1K  & 1.0 &  6.179 & 142.44 &  9.062 \\
+        Teacher (02)   & Shared & 0.01 & 1K  & 1.0 &  6.321 & 136.36 &  9.098 \\
+        Teacher (03)   & Shared & 0.05 & 1K  & 1.0 &  6.026 & 149.20 &  8.255 \\
+        Teacher (08)   & Shared & 0.01 & 1K  & 1.0 &  5.398 & 154.16 &  7.756 \\
+        \hdashline
+        Teacher (15)   & Shared & 0.01 & 2K  & 1.0 &  6.164 & 137.91 &  9.197 \\
+                       &        &      & 4K  & 1.0 &  5.972 & 141.55 &  8.098 \\
+                       &        &      & 6K  & 1.0 &  5.732 & 145.69 &  7.592 \\
+                       &        &      & 8K  & 1.0 &  5.385 & 153.67 &  6.967 \\
+                       &        &      & 9K  & 1.0 &  5.614 & 146.91 &  6.966 \\
+                       &        &      & 10K & 1.0 &  5.499 & 149.38 &  6.829 \\
+        \midrule
+        \multicolumn{8}{@{}l}{\textit{(b) Offline evaluation on 50K images, seed 1, varying sampling IG}} \\
+        Spatial        & --     & --   & 200 & 1.0  & 4.276 & 223.93 & 10.984 \\
+                       &        &      &     & 1.35 & 3.880 & \textbf{227.40} & 7.221 \\
+        \hdashline
+        Teacher (00)   & Fresh  & 0.05 & 900 & 1.0  & 5.046 & 177.91 & 11.003 \\
+                       &        &      &     & 1.2  & 4.503 & 182.14 & 7.867 \\
+        \addlinespace[2pt]
+        Teacher (01)   & Fresh  & 0.01 & 700 & 1.0  & 3.365 & 196.19 & 8.339 \\
+                       &        &      &     & 1.1  & 3.204 & 197.92 & 7.190 \\
+                       &        &      &     & 1.2  & 3.229 & 197.26 & 6.725 \\
+        \addlinespace[2pt]
+        Teacher (02)   & Shared & 0.01 & 700 & 1.0  & 3.148 & 191.12 & 7.371 \\
+                       &        &      &     & 1.1  & 3.015 & 192.31 & 6.505 \\
+                       &        &      &     & 1.2  & 3.034 & 191.71 & 6.145 \\
+        \hdashline
+        Teacher (15)   & Shared & 0.01 & 2K  & 1.0  & 3.565 & 172.91 & 8.045 \\
+                       &        &      &     & 1.1  & 3.416 & 174.05 & 7.246 \\
+                       &        &      &     & 1.2  & 3.495 & 172.88 & 6.970 \\
+        \addlinespace[2pt]
+                       &        &      & 6K  & 1.0  & 2.942 & 183.41 & 6.422 \\
+                       &        &      &     & 1.05 & 2.932 & 183.41 & 6.121 \\
+                       &        &      &     & 1.1  & 2.965 & 183.10 & 5.941 \\
+                       &        &      &     & 1.2  & 3.154 & 180.96 & 5.869 \\
+        \addlinespace[2pt]
+                       &        &      & 10K & 1.0  & \textbf{2.689} & 186.24 & 5.610 \\
+                       &        &      &     & 1.05 & 2.701 & 185.82 & 5.358 \\
+                       &        &      &     & 1.1  & 2.759 & 185.19 & 5.220 \\
+                       &        &      &     & 1.2  & 2.996 & 182.45 & \textbf{5.192} \\
+        \bottomrule
+    \end{tabular}
+    \par\smallskip\raggedright\footnotesize
+    Spatial penalizes excess variation between neighboring patches (weight 0.01). Laplace score and runs 00--03 start from Spatial at step 200. Run 08 branches from run 02 at step 700 with one third of the original learning rate. Run 15 continues run 02 from step 1K unchanged.
+    The frozen teacher uses independent noise (Fresh) or the student's input noise (Shared) at $t=0.7$ and IG 1.78 during training only. $\lambda_T$ weights the teacher MSE. Bold marks the best 50K score per metric.
+\end{table}
+
+\begin{table}[t]
+    \centering
+    \small
+    \setlength{\tabcolsep}{3pt}
+    \caption{Pixel JiT training on \textbf{cached DINO patch tokens} reconstructed with DinoDiT Heun-25 and CFG 1.0.}
     \label{tab:cached_recon_perfile_results}
     \resizebox{1.0\textwidth}{!}{%
     \begin{tabular}{c c c c c c c c c}
@@ -538,7 +563,7 @@
 
 \begin{table}[t]
     \centering
-    \caption{\textbf{-B and -L comparison on ImageNet $256\times256$.}}
+    \caption{\textbf{Model size comparison} for ImageNet $256\times256$ generation.}
     \label{tab:comparison}
     \resizebox{1.0\textwidth}{!}{
         \begin{tabular}{l c c c c c c c c}
@@ -574,8 +599,8 @@
             & & & & 80 & 3.25; $[0.1,1]$ & 2.60 & 266.4 & -- \\
 
             \hline
-            PixelDiT2-H/16 & 1007.8M & -- & -- & -- & -- & 1.822 & 275.4 & -- \\
-            LF-DiT-H/16 & 1080.7M & -- & -- & -- & -- & 2.287 & 295.7 & -- \\
+            PixelDiT2-H/16 & 1007.8M & -- & -- & 200 & -- & 1.822 & 275.4 & -- \\
+            LF-DiT-H/16 & 1080.7M & -- & -- & 200 & -- & 2.287 & 295.7 & -- \\
             \bottomrule
         \end{tabular}
     }
@@ -583,7 +608,7 @@
 
 \begin{table}[!ht]
     \centering
-    \caption{\textbf{Quantitative results on ImageNet $256\times256$ for class-conditioned generation.} Added proposed-method results are from the source papers; parameter counts follow each paper's convention.}
+    \caption{\textbf{Published class-conditional generation results} on ImageNet $256\times256$. Parameter counts follow the source papers.}
     \label{tab:imagenet256_related_work}
     \scriptsize
     \setlength{\tabcolsep}{3pt}
